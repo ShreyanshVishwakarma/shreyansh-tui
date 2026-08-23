@@ -12,6 +12,7 @@ import { HelpOverlay } from "./components/HelpOverlay.js";
 import { ScrollableLines } from "./components/ScrollableLines.js";
 import type { ScrollHandle } from "./components/ScrollableLines.js";
 import { buildMarkdownLines, blank } from "./components/MarkdownView.js";
+import { Greet } from "./components/Greet.js";
 import { Home } from "./pages/Home.js";
 import { ProjectList } from "./pages/ProjectList.js";
 import { BlogList } from "./pages/BlogList.js";
@@ -46,6 +47,10 @@ const PAGE_LABELS: Record<string, string> = {
   about: "about",
 };
 
+/** Home accordion section order (for Tab/Shift+Tab and digit jumps). */
+const HOME_SECTIONS = ["about", "currently", "learning"] as const;
+type HomeSection = (typeof HOME_SECTIONS)[number];
+
 /** Shell geometry — must match Shell.tsx. */
 const PAD = 3;
 const CONTENT_LEFT = PAD + 1; // 1-based column where the content area starts.
@@ -69,9 +74,16 @@ const NO_HOVER: MouseHover = {
   aboutLink: null,
 };
 
-export function App() {
+export function App({ startPhase = "greet" }: { startPhase?: "greet" | "main" }) {
+  const [phase, setPhase] = useState<"greet" | "main">(startPhase);
   const [state, dispatch] = useReducer(reducer, initialState);
   const [expanded, setExpanded] = useState<boolean[]>(initialExpanded);
+  const [homeOpen, setHomeOpen] = useState<Record<string, boolean>>({
+    about: false,
+    currently: false,
+    learning: false,
+  });
+  const [homeFocus, setHomeFocus] = useState<string | null>("about");
   const [fraction, setFraction] = useState(0);
   const [hover, setHover] = useState<MouseHover>(NO_HOVER);
   const scrollRef = useRef<ScrollHandle | null>(null);
@@ -149,6 +161,19 @@ export function App() {
       return;
     }
 
+    // Intro phase: Enter continues to the main dashboard; Esc quits.
+    if (phase === "greet") {
+      if (key.return) {
+        setPhase("main");
+        return;
+      }
+      if (key.escape) {
+        quit();
+        return;
+      }
+      return;
+    }
+
     if (state.overlay === "palette") return; // Palette owns the keyboard.
     if (state.overlay === "help") {
       dispatch({ type: "set-overlay", overlay: "none" });
@@ -172,6 +197,11 @@ export function App() {
     if (input === "l" || key.rightArrow) return void dispatch({ type: "page-right" });
 
     if (key.return) {
+      if (state.page === "home") {
+        // Enter toggles the focused home accordion section.
+        if (homeFocus) toggleHomeSection(homeFocus);
+        return;
+      }
       if (state.page === "collection") {
         toggleCollectionRow(state.collectionRow);
       } else if (
@@ -182,6 +212,23 @@ export function App() {
         dispatch({ type: "select" });
       }
       return;
+    }
+
+    // Home accordion focus movement (Tab / Shift+Tab / digits).
+    if (state.page === "home") {
+      if (key.tab) {
+        const dir = key.shift ? -1 : 1;
+        const idx = HOME_SECTIONS.indexOf(homeFocus as HomeSection);
+        const next = HOME_SECTIONS[(idx + dir + HOME_SECTIONS.length) % HOME_SECTIONS.length];
+        if (next) setHomeFocus(next);
+        return;
+      }
+      const digit = Number.parseInt(input, 10);
+      if (!Number.isNaN(digit) && digit >= 1 && digit <= HOME_SECTIONS.length) {
+        const section = HOME_SECTIONS[digit - 1];
+        if (section) setHomeFocus(section);
+        return;
+      }
     }
 
     // Scroll contexts (home / about / detail views).
@@ -239,6 +286,11 @@ export function App() {
     setExpanded((prev) =>
       prev.map((open, i) => (i === row.categoryIndex ? !open : open)),
     );
+  }
+
+  function toggleHomeSection(id: string): void {
+    setHomeOpen((prev) => ({ ...prev, [id]: !(prev[id] ?? false) }));
+    setHomeFocus(id);
   }
 
   const counts = {
@@ -504,6 +556,19 @@ export function App() {
     );
   }
 
+  // Intro phase: a centered greeting screen; Enter (or clicking the
+  // button) moves into the main dashboard.
+  if (phase === "greet") {
+    return (
+      <Greet
+        description={profile.tagline}
+        width={size.columns}
+        height={size.rows}
+        onEnter={() => setPhase("main")}
+      />
+    );
+  }
+
   // Mode for the status bar.
   let mode: StatusMode = "NORMAL";
   if (state.page === "projects" || state.page === "blogs") {
@@ -567,7 +632,12 @@ export function App() {
     );
   } else if (state.page === "home") {
     content = (
-      <Home width={contentWidth} hoveredLink={hover.homeLink} />
+      <Home
+        width={contentWidth}
+        open={homeOpen}
+        focusedSection={homeFocus}
+        hoveredLink={hover.homeLink}
+      />
     );
   } else if (state.page === "projects") {
     content =

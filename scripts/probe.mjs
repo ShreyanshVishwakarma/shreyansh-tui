@@ -22,53 +22,39 @@ const stdout = new PassThrough();
 stdout.isTTY = true;
 stdout.columns = 100;
 stdout.rows = 30;
-
-let writes = 0;
-const writesList = [];
-const origWrite = stdout.write.bind(stdout);
-stdout.write = (chunk, ...rest) => {
-  writes++;
-  writesList.push(chunk.toString());
-  return origWrite(chunk, ...rest);
-};
 stdout.off = stdout.removeListener.bind(stdout);
+
+let captured = "";
+stdout.on("data", (c) => {
+  captured += c.toString();
+});
 
 const inkMod = await import("ink");
 const render = inkMod.default ?? inkMod.render;
+const { default: React } = await import("react");
 const { App } = await import("../dist/cli-internal.js");
 
+const startPhase = process.argv[2] === "main" ? "main" : "greet";
+
+// Capture console.error so React warnings surface.
+const errors = [];
 const origError = console.error;
 console.error = (...args) => {
-  origError("[app]", ...args);
+  errors.push(args.join(" "));
+  origError(...args);
 };
 
 try {
-  const inst = render(App, {
-    stdin,
-    stdout,
-    exitOnCtrlC: false,
-    patchConsole: false,
-    debug: true,
-  });
-
-  const timer = setTimeout(() => {
-    console.error("writes after 2s:", writes, "sizes:", writesList.map((w) => w.length).slice(0, 8));
-    const last = writesList.at(-1) ?? "";
-    console.error("last 300:", JSON.stringify(last.slice(-300)));
-    inst.unmount();
-    process.exit(0);
-  }, 2000);
-
-  try {
-    await inst.waitUntilExit;
-    clearTimeout(timer);
-    console.error("app exited; writes:", writes);
-    process.exit(0);
-  } catch (err) {
-    clearTimeout(timer);
-    console.error("APP ERROR:", err);
-    process.exit(1);
-  }
+  const inst = render(
+    React.createElement(App, { startPhase }),
+    { stdin, stdout, exitOnCtrlC: false, patchConsole: false, debug: false },
+  );
+  await new Promise((r) => setTimeout(r, 1500));
+  console.log("captured length:", captured.length);
+  console.log("console errors:", errors.length, errors.slice(0, 5).join("\n---\n"));
+  console.log("first 300:", JSON.stringify(captured.slice(0, 300)));
+  inst.unmount();
+  process.exit(0);
 } catch (err) {
   console.error("probe error:", err);
   process.exit(1);

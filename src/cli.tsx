@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import React from "react";
 import { App } from "./App.js";
-import { disableMouseTracking } from "./hooks/useMouse.js";
+import { enterAltScreen, leaveAltScreen } from "./utils/screen.js";
 
 function readVersion(): string {
   try {
@@ -47,24 +47,13 @@ if (args.includes("--version") || args.includes("-v") || args.includes("-V")) {
   process.exit(0);
 }
 
-/** Clear the screen and restore the cursor so quitting leaves no residue. */
-function clearScreen(): void {
-  const stdout = process.stdout as unknown as { isTTY?: boolean; write(s: string): unknown };
-  if (!stdout.isTTY) return;
-  try {
-    stdout.write("\u001B[?25h"); // show cursor
-    stdout.write("\u001B[2J"); // clear entire screen
-    stdout.write("\u001B[1;1H"); // home cursor
-  } catch {
-    // Ignore — some wrapped streams reject raw writes.
-  }
-}
-
 const instance = render(React.createElement(App), { exitOnCtrlC: false });
 
-// Clean up on quit (q / Ctrl+C / command palette Quit): disable mouse
-// tracking and clear the screen so nothing is left behind.
+// Enter the alternate screen so quitting restores the terminal cleanly.
+enterAltScreen();
+
+// Clean up on quit (q / Ctrl+C / command palette Quit): leave the
+// alternate screen, which also disables mouse tracking and shows the cursor.
 void instance.waitUntilExit().then(() => {
-  disableMouseTracking();
-  clearScreen();
+  leaveAltScreen();
 });

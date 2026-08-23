@@ -4,33 +4,37 @@ import { profile } from "../data/profile.js";
 import { socials } from "../data/links.js";
 import { ink, space, symbols } from "../theme/index.js";
 import { Divider } from "../components/Divider.js";
-import { Blank } from "../components/Spacer.js";
-import { Hero } from "../components/Hero.js";
+import { AccordionSection } from "../components/AccordionSection.js";
+import { QuoteBox } from "../components/QuoteBox.js";
 import { wrapText } from "../utils/wrap.js";
+
+const QUOTE = {
+  text: "Simplicity is the ultimate sophistication.",
+  author: "Leonardo da Vinci",
+};
+
+function truncate(text: string, max: number): string {
+  if (text.length <= max || max <= 1) return text;
+  return `${text.slice(0, max - 1)}${symbols.ellipsis}`;
+}
 
 interface HomeProps {
   width: number;
+  /** Which accordion sections are open. */
+  open: Record<string, boolean>;
+  /** Currently keyboard-focused section id. */
+  focusedSection?: string | null;
   /** Index of the hovered social link (for hover styling). */
   hoveredLink?: number | null;
 }
 
-/**
- * Home — the editorial opening screen.
- *
- *   ███████ ██  ██ ███████ ██   ██ ...
- *   (8-bit hero, static)
- *
- *   CS student · systems tinkerer · tool builder
- *   I build software at the intersection of systems, web and AI.
- *
- *   ──────────────────────────────
- *   ◆ CURRENTLY
- *   BUILDING          LEARNING
- *   tiny LSM engine   Rust · databases · AI tooling
- *
- *   github ↗  linkedin ↗  website ↗  resume ↗
- */
-export function Home({ width, hoveredLink }: HomeProps) {
+/** The editorial home dashboard — name header, accordion sections, quote, links. */
+export function Home({
+  width,
+  open,
+  focusedSection,
+  hoveredLink,
+}: HomeProps) {
   const w = Math.max(width - 4, 40);
 
   const tagline = useMemo(() => wrapText(profile.tagline, w), [w]);
@@ -42,65 +46,117 @@ export function Home({ width, hoveredLink }: HomeProps) {
     () => wrapText(profile.interests.join("  ·  "), Math.floor(w / 2) - 2),
     [w],
   );
+  const bio = useMemo(() => profile.description.flatMap((p) => wrapText(p, w)), [w]);
 
   return (
     <Box flexDirection="column" paddingLeft={space.xs} paddingTop={space.xs}>
-      <Box key="hero" flexDirection="column">
-        <Hero text={profile.name} />
+      {/* Compact name header */}
+      <Box flexDirection="row" alignItems="center">
+        <Text color={ink.faint}>{symbols.diamond} </Text>
+        <Text color={ink.text} bold>
+          {profile.name}
+        </Text>
+        <Text color={ink.faint}>{"  "}{symbols.middot}{"  "}</Text>
+        <Text color={ink.muted}>{truncate(profile.title, Math.max(24, w - 20))}</Text>
       </Box>
-      <Box key="title">
-        <Text color={ink.secondary}>{profile.title}</Text>
+      <Box marginTop={1}>
+        <Text color={ink.muted}>
+          {profile.location} · {profile.email.replace("mailto:", "")}
+        </Text>
       </Box>
-      <Box key="tagline" flexDirection="column">
+
+      {/* Tagline */}
+      <Box flexDirection="column" marginTop={space.sm}>
         {tagline.map((line, i) => (
           <Text key={i} color={ink.text}>
             {line}
           </Text>
         ))}
       </Box>
-      <Blank key="gap1" />
-      <Divider key="rule" width={Math.min(w, 44)} />
-      <Blank key="gap2" />
-      <Box key="currently">
-        <Text color={ink.muted}>CURRENTLY</Text>
+
+      <Box marginTop={1}>
+        <Divider width={Math.min(w, 44)} />
       </Box>
-      <Blank key="gap3" />
-      <Box key="columns" flexDirection="row" width={w}>
-        <Box flexDirection="column" width={Math.floor(w / 2)}>
-          <Text color={ink.faint}>BUILDING</Text>
-          <Box flexDirection="column" marginTop={1}>
+
+      {/* Accordion: about */}
+      <Box marginTop={1}>
+        <AccordionSection
+          label="about"
+          width={w}
+          open={open["about"] ?? false}
+          focused={focusedSection === "about"}
+        >
+          <Box flexDirection="column" paddingLeft={2}>
+            {bio.map((line, i) => (
+              <Text key={i} color={ink.text}>
+                {line}
+              </Text>
+            ))}
+          </Box>
+        </AccordionSection>
+      </Box>
+
+      {/* Accordion: currently */}
+      <Box marginTop={1}>
+        <AccordionSection
+          label="currently"
+          meta="building"
+          width={w}
+          open={open["currently"] ?? false}
+          focused={focusedSection === "currently"}
+        >
+          <Box flexDirection="column" paddingLeft={2}>
             {building.map((line, i) => (
               <Text key={i} color={ink.text}>
-                {line}
+                {symbols.dot} {line}
               </Text>
             ))}
           </Box>
-        </Box>
-        <Box flexDirection="column" width={Math.floor(w / 2)}>
-          <Text color={ink.faint}>LEARNING</Text>
-          <Box flexDirection="column" marginTop={1}>
+        </AccordionSection>
+      </Box>
+
+      {/* Accordion: learning */}
+      <Box marginTop={1}>
+        <AccordionSection
+          label="learning"
+          width={w}
+          open={open["learning"] ?? false}
+          focused={focusedSection === "learning"}
+        >
+          <Box flexDirection="column" paddingLeft={2}>
             {interests.map((line, i) => (
               <Text key={i} color={ink.text}>
-                {line}
+                {symbols.dot} {line}
               </Text>
             ))}
           </Box>
+        </AccordionSection>
+      </Box>
+
+      <Box marginTop={space.sm}>
+        <Divider width={Math.min(w, 44)} />
+      </Box>
+
+      {/* Connect links */}
+      <Box marginTop={1} flexDirection="column" width={w}>
+        <Text color={ink.muted}>connect</Text>
+        <Box flexDirection="column" marginTop={1}>
+          {socials.map((s, i) => (
+            <Box key={s.label} flexDirection="row" gap={space.xs}>
+              <Box width={10}>
+                <Text color={hoveredLink === i ? ink.text : ink.secondary} bold={hoveredLink === i}>
+                  {s.label}
+                </Text>
+              </Box>
+              <Text color={ink.faint}>{s.url.replace("https://", "")}</Text>
+            </Box>
+          ))}
         </Box>
       </Box>
-      <Blank key="gap4" />
-      <Divider key="rule2" width={Math.min(w, 44)} />
-      <Blank key="gap5" />
-      <Box key="links" flexDirection="row" gap={space.sm}>
-        {socials.map((s, i) => (
-          <Box key={s.label} flexDirection="row">
-            <Text color={hoveredLink === i ? ink.text : ink.muted}>
-              {s.label.toLowerCase()}
-            </Text>
-            <Text color={hoveredLink === i ? ink.secondary : ink.faint}>
-              {" "}{symbols.link}
-            </Text>
-          </Box>
-        ))}
+
+      {/* Quote */}
+      <Box marginTop={space.sm} justifyContent="center">
+        <QuoteBox text={QUOTE.text} author={QUOTE.author} width={Math.min(w, 44)} />
       </Box>
     </Box>
   );

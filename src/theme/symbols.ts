@@ -15,8 +15,8 @@ export const symbols = {
   dot: "•",
   /** Small hollow circle — secondary markers. */
   ring: "◦",
-  /** Thin middle dot — metadata separators. */
-  middot: "·",
+  /** Thin pipe — inline separators. */
+  middot: "|",
 
   /** Directional arrows. */
   arrowRight: "→",

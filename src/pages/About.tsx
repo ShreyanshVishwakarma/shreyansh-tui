@@ -9,19 +9,19 @@ import { wrapText } from "../utils/wrap.js";
 
 interface AboutProps {
   width: number;
-  /** Hovered link index (for hover styling). */
-  hoveredLink?: number | null;
 }
 
 const SKILLS: Array<[string, string]> = [
-  ["Languages", "TypeScript · Rust · Python · SQL"],
-  ["Frontend", "React · Next.js · Ink"],
-  ["Backend", "Node.js · Postgres · SQLite"],
-  ["Tools", "Neovim · tmux · Docker · Git"],
+  ["Languages", "TypeScript | JavaScript | Rust | Solidity | C"],
+  ["Frontend", "Next.js 15 | React 19 | Tailwind CSS | GSAP"],
+  ["Backend", "Node.js | Express.js | Convex | Socket.io"],
+  ["Blockchain", "Ethereum | Smart Contracts | Web3"],
+  ["Database", "MongoDB | Redis | Convex DB"],
+  ["Tools", "Git | GitHub | Vercel | AWS"],
 ];
 
 /** About — bio, education, skills, links. Quiet, structured, scrollable. */
-export function About({ width, hoveredLink }: AboutProps) {
+export function About({ width }: AboutProps) {
   const w = Math.max(width - 8, 40);
 
   const bio = profile.description.flatMap((p) => wrapText(p, w));
@@ -35,7 +35,7 @@ export function About({ width, hoveredLink }: AboutProps) {
           {profile.name}
         </Text>
         <Text color={ink.muted}>
-          {profile.location} · {profile.email.replace("mailto:", "")}
+          {profile.location} | {profile.email.replace("mailto:", "")}
         </Text>
       </Box>
 
@@ -53,9 +53,9 @@ export function About({ width, hoveredLink }: AboutProps) {
       <Box flexDirection="column" marginTop={space.lg}>
         <Text color={ink.muted}>EDUCATION</Text>
         <Box marginTop={1}>
-          <Text color={ink.text}>B.Tech in Computer Science</Text>
+          <Text color={ink.text}>B.Tech CSE | IIIT Surat</Text>
         </Box>
-        <Text color={ink.secondary}>Focus: systems programming and databases</Text>
+        <Text color={ink.secondary}>2023–2027 | CGPA 8.4</Text>
       </Box>
 
       <Box flexDirection="column" marginTop={space.lg}>
@@ -63,7 +63,7 @@ export function About({ width, hoveredLink }: AboutProps) {
         <Box flexDirection="column" marginTop={1}>
           {SKILLS.map(([label, list]) => (
             <Box key={label} flexDirection="row">
-              <Box width={12}>
+              <Box width={14}>
                 <Text color={ink.faint}>{label}</Text>
               </Box>
               <Text color={ink.secondary}>{list}</Text>
@@ -86,26 +86,15 @@ export function About({ width, hoveredLink }: AboutProps) {
       <Box flexDirection="column" marginTop={space.sm}>
         <Text color={ink.muted}>LINKS</Text>
         <Box flexDirection="column" marginTop={1}>
-          {socials.map((s, i) => (
+          {socials.map((s) => (
             <Box key={s.label} flexDirection="row" gap={space.xs}>
-              <Text color={hoveredLink === i ? ink.text : ink.faint}>
-                {symbols.link} 
-              </Text>
-              <Box width={10}>
-                <Text color={hoveredLink === i ? ink.text : ink.secondary}>
-                  {s.label}
-                </Text>
+              <Text color={ink.faint}>{symbols.link} </Text>
+              <Box width={12}>
+                <Text color={ink.secondary}>{s.label}</Text>
               </Box>
-              <Text color={ink.muted}>{s.url.replace("https://", "")}</Text>
+              <Text color={ink.muted}>{s.url.replace("https://", "").replace("mailto:", "")}</Text>
             </Box>
           ))}
-          <Box flexDirection="row" gap={space.xs}>
-            <Text color={ink.faint}>{symbols.link} </Text>
-            <Box width={10}>
-              <Text color={ink.secondary}>Email</Text>
-            </Box>
-            <Text color={ink.muted}>{profile.email.replace("mailto:", "")}</Text>
-          </Box>
         </Box>
       </Box>
     </Box>

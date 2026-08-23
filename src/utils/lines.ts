@@ -16,7 +16,7 @@ import { wrapText } from "./wrap.js";
  *   Explain what it does...
  *
  *   STACK
- *   TypeScript  ·  React
+ *   TypeScript  |  React
  *
  *   KEY FEATURES
  *   ◦ feature one
@@ -82,7 +82,7 @@ export function aboutLines(width: number): StyledLine[] {
   lines.push(blank());
   lines.push({ text: profile.name, kind: "h1" });
   lines.push({
-    text: `${profile.location} · ${profile.email.replace("mailto:", "")}`,
+    text: `${profile.location} | ${profile.email.replace("mailto:", "")}`,
     kind: "body",
   });
   lines.push(blank());
@@ -100,10 +100,10 @@ export function aboutLines(width: number): StyledLine[] {
   lines.push(blank());
   lines.push({ text: "SKILLS", kind: "meta" });
   const skills: Array<[string, string]> = [
-    ["Languages", "TypeScript · Rust · Python · SQL"],
-    ["Frontend", "React · Next.js · Ink"],
-    ["Backend", "Node.js · Postgres · SQLite"],
-    ["Tools", "Neovim · tmux · Docker · Git"],
+    ["Languages", "TypeScript | Rust | Python | SQL"],
+    ["Frontend", "React | Next.js | Ink"],
+    ["Backend", "Node.js | Postgres | SQLite"],
+    ["Tools", "Neovim | tmux | Docker | Git"],
   ];
   for (const [label, list] of skills) {
     lines.push({ text: `${label.padEnd(12)}${list}`, kind: "body" });

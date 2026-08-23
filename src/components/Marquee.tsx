@@ -25,7 +25,7 @@ export function Marquee({ items, width }: MarqueeProps) {
       <Text color={ink.muted}>{item?.label ?? ""}</Text>
       <Text color={ink.faint}>{`   ${item?.action ?? ""}`}</Text>
       {item?.label === "q quit" ? (
-        <Text color={ink.faint}>{"  ·  q quits"}</Text>
+        <Text color={ink.faint}>{"  |  q quits"}</Text>
       ) : null}
     </Box>
   );

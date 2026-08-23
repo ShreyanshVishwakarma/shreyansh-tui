@@ -1,7 +1,9 @@
 import { Box, Text } from "ink";
+import { useState } from "react";
 import { ink, space } from "../theme/index.js";
 import { profile } from "../data/profile.js";
 import { Pill } from "./Pill.js";
+import { useClickableRect } from "../hooks/useClickableRect.js";
 
 export interface TabItem {
   id: string;
@@ -31,7 +33,7 @@ export function TopBar({ wordmark, utilities }: TopBarProps) {
       <Box>
         {utilities?.map((u, i) => (
           <Box key={i}>
-            {i > 0 ? <Text color={ink.faint}>{"  ·  "}</Text> : null}
+            {i > 0 ? <Text color={ink.faint}>{"  |  "}</Text> : null}
             <Text color={ink.muted}>{u}</Text>
           </Box>
         ))}
@@ -47,21 +49,27 @@ interface TabBarProps {
   width: number;
   /** Hovered tab id (for hover styling). */
   hoveredId?: string | null;
+  /** Fired when a tab is clicked (mouse). */
+  onSelectTab?(id: string): void;
 }
 
 /**
  * Pill navigation — outlined controls, centered over the content column.
  * The active tab is emphasized with bold text; no filled background.
+ * Each pill registers its measured rect for mouse hit-testing.
  */
-export function TabBar({ tabs, activeId, width, hoveredId }: TabBarProps) {
+export function TabBar({ tabs, activeId, width, hoveredId, onSelectTab }: TabBarProps) {
   return (
     <Box width={width} justifyContent="center">
       {tabs.map((tab, i) => {
         const active = tab.id === activeId;
         const hovered = !active && hoveredId === tab.id;
-        const variant = active ? "active" : hovered ? "hover" : "outline";
+        const [hovering, setHovering] = useState(false);
+        const ref = useClickableRect(`tab-${tab.id}`, () => onSelectTab?.(tab.id), setHovering);
+        const displayHover = hovered || hovering;
+        const variant = active ? "active" : displayHover ? "hover" : "outline";
         return (
-          <Box key={tab.id} marginRight={i < tabs.length - 1 ? space.sm : 0}>
+          <Box key={tab.id} ref={ref} marginRight={i < tabs.length - 1 ? space.sm : 0}>
             <Pill variant={variant}>
               {tab.label}
               {tab.count !== undefined ? (

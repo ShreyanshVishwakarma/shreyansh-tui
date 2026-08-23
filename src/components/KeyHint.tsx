@@ -12,7 +12,7 @@ interface KeyHintProps {
 export function KeyHint({ keys, label, separator = false }: KeyHintProps) {
   return (
     <Box>
-      {separator ? <Text color={ink.faint}>{"  ·  "}</Text> : null}
+      {separator ? <Text color={ink.faint}>{"  |  "}</Text> : null}
       {keys.map((k, i) => (
         <Box key={k}>
           {i > 0 ? <Text> </Text> : null}

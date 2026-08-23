@@ -1,11 +1,12 @@
 import { Box, Text } from "ink";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { profile } from "../data/profile.js";
 import { socials } from "../data/links.js";
 import { ink, space, symbols } from "../theme/index.js";
 import { Divider } from "../components/Divider.js";
 import { AccordionSection } from "../components/AccordionSection.js";
 import { QuoteBox } from "../components/QuoteBox.js";
+import { useClickableRect } from "../hooks/useClickableRect.js";
 import { wrapText } from "../utils/wrap.js";
 
 const QUOTE = {
@@ -24,10 +25,10 @@ interface HomeProps {
   open: Record<string, boolean>;
   /** Currently keyboard-focused section id. */
   focusedSection?: string | null;
-  /** Hovered section id (mouse). */
-  hoveredSection?: string | null;
   /** Index of the hovered social link (for hover styling). */
   hoveredLink?: number | null;
+  onToggleSection(id: string): void;
+  onLinkClick(index: number): void;
 }
 
 /** The editorial home dashboard — name header, accordion sections, quote, links. */
@@ -35,18 +36,19 @@ export function Home({
   width,
   open,
   focusedSection,
-  hoveredSection,
   hoveredLink,
+  onToggleSection,
+  onLinkClick,
 }: HomeProps) {
   const w = Math.max(width - 4, 40);
 
   const tagline = useMemo(() => wrapText(profile.tagline, w), [w]);
   const building = useMemo(
-    () => wrapText(profile.currentlyBuilding.join("  ·  "), Math.floor(w / 2) - 2),
+    () => wrapText(profile.currentlyBuilding.join("  |  "), Math.floor(w / 2) - 2),
     [w],
   );
   const interests = useMemo(
-    () => wrapText(profile.interests.join("  ·  "), Math.floor(w / 2) - 2),
+    () => wrapText(profile.interests.join("  |  "), Math.floor(w / 2) - 2),
     [w],
   );
   const bio = useMemo(() => profile.description.flatMap((p) => wrapText(p, w)), [w]);
@@ -64,7 +66,7 @@ export function Home({
       </Box>
       <Box marginTop={1}>
         <Text color={ink.muted}>
-          {profile.location} · {profile.email.replace("mailto:", "")}
+          {profile.location} | {profile.email.replace("mailto:", "")}
         </Text>
       </Box>
 
@@ -84,10 +86,12 @@ export function Home({
       {/* Accordion: about */}
       <Box marginTop={1}>
         <AccordionSection
+          id="about"
           label="about"
           width={w}
           open={open["about"] ?? false}
-          focused={focusedSection === "about" || hoveredSection === "about"}
+          focused={focusedSection === "about"}
+          onToggle={() => onToggleSection("about")}
         >
           <Box flexDirection="column" paddingLeft={2}>
             {bio.map((line, i) => (
@@ -102,11 +106,13 @@ export function Home({
       {/* Accordion: currently */}
       <Box marginTop={1}>
         <AccordionSection
+          id="currently"
           label="currently"
           meta="building"
           width={w}
           open={open["currently"] ?? false}
-          focused={focusedSection === "currently" || hoveredSection === "currently"}
+          focused={focusedSection === "currently"}
+          onToggle={() => onToggleSection("currently")}
         >
           <Box flexDirection="column" paddingLeft={2}>
             {building.map((line, i) => (
@@ -121,10 +127,12 @@ export function Home({
       {/* Accordion: learning */}
       <Box marginTop={1}>
         <AccordionSection
+          id="learning"
           label="learning"
           width={w}
           open={open["learning"] ?? false}
-          focused={focusedSection === "learning" || hoveredSection === "learning"}
+          focused={focusedSection === "learning"}
+          onToggle={() => onToggleSection("learning")}
         >
           <Box flexDirection="column" paddingLeft={2}>
             {interests.map((line, i) => (
@@ -145,14 +153,14 @@ export function Home({
         <Text color={ink.muted}>connect</Text>
         <Box flexDirection="column" marginTop={1}>
           {socials.map((s, i) => (
-            <Box key={s.label} flexDirection="row" gap={space.xs}>
-              <Box width={10}>
-                <Text color={hoveredLink === i ? ink.text : ink.secondary} bold={hoveredLink === i}>
-                  {s.label}
-                </Text>
-              </Box>
-              <Text color={ink.faint}>{s.url.replace("https://", "")}</Text>
-            </Box>
+            <ConnectRow
+              key={s.label}
+              index={i}
+              label={s.label}
+              url={s.url}
+              hovered={hoveredLink === i}
+              onClick={() => onLinkClick(i)}
+            />
           ))}
         </Box>
       </Box>
@@ -161,6 +169,31 @@ export function Home({
       <Box marginTop={space.sm} justifyContent="center">
         <QuoteBox text={QUOTE.text} author={QUOTE.author} width={Math.min(w, 44)} />
       </Box>
+    </Box>
+  );
+}
+
+interface ConnectRowProps {
+  index: number;
+  label: string;
+  url: string;
+  hovered: boolean;
+  onClick(): void;
+}
+
+/** A connect row — registers its rect so clicks open the URL. */
+function ConnectRow({ index, label, url, hovered, onClick }: ConnectRowProps) {
+  const [hovering, setHovering] = useState(false);
+  const ref = useClickableRect(`connect-${index}`, onClick, setHovering);
+  const lit = hovered || hovering;
+  return (
+    <Box ref={ref} flexDirection="row" gap={space.xs}>
+      <Box width={10}>
+        <Text color={lit ? ink.text : ink.secondary} bold={lit}>
+          {label}
+        </Text>
+      </Box>
+      <Text color={ink.faint}>{url.replace("https://", "")}</Text>
     </Box>
   );
 }

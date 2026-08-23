@@ -26,7 +26,7 @@ function useClock(intervalMs = 30_000): string {
   return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 }
 
-/** Bottom status line: mode · position · clock on the left, rotating hints on the right. */
+/** Bottom status line: mode | position | clock on the left, rotating hints on the right. */
 export function StatusBar({ mode, position, items, width }: StatusBarProps) {
   const time = useClock();
 
@@ -42,7 +42,7 @@ export function StatusBar({ mode, position, items, width }: StatusBarProps) {
     </Box>
   );
 
-  const leftText = `${mode}  ·  ${position}  ·  ${time}`;
+  const leftText = `${mode}  |  ${position}  |  ${time}`;
   const leftWidth = Math.min(leftText.length, 24) + 4;
 
   return (

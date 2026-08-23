@@ -1,9 +1,9 @@
 import { Box, Text } from "ink";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ink, symbols, timing } from "../theme/index.js";
 import { Hero } from "./Hero.js";
 import { useClock } from "../hooks/useClock.js";
-import { useClickable } from "../hooks/useClickable.js";
+import { useClickableRect } from "../hooks/useClickableRect.js";
 
 interface GreetProps {
   description: string;
@@ -18,25 +18,10 @@ interface GreetProps {
  */
 export function Greet({ description, width, height, onEnter }: GreetProps) {
   const time = useClock(timing.clock);
-
-  // Button geometry: centered, one row, below the hero.
   const buttonLabel = "↵ Enter";
-  const buttonWidth = buttonLabel.length + 4; // border 2 + padding 2
-  const buttonLeft = Math.max(1, Math.floor((width - buttonWidth) / 2));
-  const buttonTop = Math.max(1, Math.floor(height / 2) + 2);
 
   const [hovering, setHovering] = useState(false);
-  const regionRef = useRef({ left: buttonLeft, top: buttonTop, width: buttonWidth, height: 1 });
-
-  useEffect(() => {
-    regionRef.current = { left: buttonLeft, top: buttonTop, width: buttonWidth, height: 1 };
-  }, [buttonLeft, buttonTop, buttonWidth]);
-
-  useClickable({
-    region: () => regionRef.current,
-    onHover: setHovering,
-    onClick: () => onEnter(),
-  });
+  const buttonRef = useClickableRect("greet-enter", () => onEnter(), setHovering);
 
   const gap = (n: number) => <Box height={n} />;
 
@@ -57,6 +42,7 @@ export function Greet({ description, width, height, onEnter }: GreetProps) {
       </Box>
       <Box marginTop={1}>
         <Box
+          ref={buttonRef}
           borderStyle="round"
           borderColor={hovering ? ink.text : ink.borderStrong}
           paddingX={1}
@@ -79,3 +65,4 @@ export function Greet({ description, width, height, onEnter }: GreetProps) {
     </Box>
   );
 }
+

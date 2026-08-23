@@ -47,7 +47,7 @@ export function BlogFooter({ end = true }: BlogFooterProps) {
         <Box flexDirection="row" gap={1}>
           <Text color={ink.faint}>{symbols.diamond}</Text>
           <Text color={ink.muted}>end of article</Text>
-          <Text color={ink.faint}>  ·  esc back</Text>
+          <Text color={ink.faint}>  |  esc back</Text>
         </Box>
       ) : null}
     </Box>

@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(node -e \"const p=require('./node_modules/ink/package.json'); console.log('ink', p.version); const r=require('./node_modules/react/package.json'); console.log('react', r.version)\")",
+      "Shell(dir:*)",
+      "Shell(del:*)",
+      "Shell(npx tsc --noEmit 2 >& 1)",
+      "Shell(npx tsc --noEmit)",
+      "Shell(node node_modules\\typescript\\bin\\tsc --noEmit)",
+      "Shell(npx eslint src)",
+      "Shell(node node_modulestypescriptbintsc --noEmit)",
+      "Shell(npm:*)",
+      "Shell(node scripts/smoke.tsx > \"%COMMANDCODE_SCRATCHPAD%\\smoke-output.txt\" 2>&1; type \"%COMMANDCODE_SCRATCHPAD%\\smoke-output.txt\")",
+      "Shell(npx tsx scripts/smoke.tsx)",
+      "Shell(npx tsx scripts/capture.tsx)",
+      "Shell(node -e \"console.log(typeof require)\" 2>&1; node --version)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}

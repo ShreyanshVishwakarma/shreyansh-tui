@@ -5,8 +5,11 @@ import { useEffect, useRef } from "react";
  * Minimal SGR mouse event support for Ink.
  *
  * Terminal must be in mouse-tracking mode (DECSET 1006 + 1000), which we
- * enable when the app mounts. Ink's own key parser doesn't understand mouse
- * sequences, so we intercept the raw input and decode them here.
+ * enable when the app mounts. Ink v5 reads stdin in raw mode via the
+ * 'readable' stream and forwards chunks to `internal_eventEmitter`
+ * ('input' event) — it does NOT emit 'data' on stdin. So we subscribe to
+ * the emitter, which carries the exact raw bytes (mouse sequences pass
+ * through Ink's key parser untouched).
  *
  * Coordinates are 1-based (as reported by the terminal) and use the
  * full-terminal grid, matching the layout of our full-screen Shell.
@@ -26,15 +29,13 @@ export interface MouseEvent {
 // eslint-disable-next-line no-control-regex
 const SGR = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])$/;
 
-interface StdinLike {
-  isTTY?: boolean;
-  setRawMode?(enabled: boolean): unknown;
-  on(event: "data", cb: (chunk: Buffer) => void): unknown;
-  off(event: "data", cb: (chunk: Buffer) => void): unknown;
+interface EmitterLike {
+  on(event: "input", cb: (chunk: Buffer | string) => void): unknown;
+  removeListener(event: "input", cb: (chunk: Buffer | string) => void): unknown;
 }
 
-function decode(bytes: Buffer): MouseEvent | null {
-  const text = bytes.toString("utf8");
+function decode(chunk: Buffer | string): MouseEvent | null {
+  const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
   const m = SGR.exec(text);
   if (!m) return null;
   const cb = Number(m[1]);
@@ -66,24 +67,24 @@ export interface MouseListener {
  * swap the active handler (avoiding re-subscription on every render).
  */
 export function useMouse(getListener: () => MouseListener | undefined): void {
-  const { stdin } = useStdin();
+  const { internal_eventEmitter } = useStdin();
   const listenerRef = useRef<MouseListener | undefined>(undefined);
   listenerRef.current = getListener();
 
   useEffect(() => {
-    const raw = stdin as unknown as StdinLike;
-    if (!raw || typeof raw.on !== "function") return;
+    const emitter = internal_eventEmitter as unknown as EmitterLike | undefined;
+    if (!emitter || typeof emitter.on !== "function") return;
 
-    const onData = (chunk: Buffer) => {
+    const onInput = (chunk: Buffer | string) => {
       const event = decode(chunk);
       if (event) listenerRef.current?.(event);
     };
 
-    raw.on("data", onData);
+    emitter.on("input", onInput);
     return () => {
-      raw.off("data", onData);
+      emitter.removeListener("input", onInput);
     };
-  }, [stdin]);
+  }, [internal_eventEmitter]);
 }
 
 /** Enable DECSET 1000 (basic mouse) + 1006 (SGR coordinates). */

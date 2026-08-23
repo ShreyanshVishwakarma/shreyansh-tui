@@ -58,6 +58,7 @@ const CONTENT_TOP = 5; // 1-based row where the content area starts.
 
 interface MouseHover {
   tab: string | null;
+  homeSection: string | null;
   homeLink: number | null;
   project: number | null;
   blog: number | null;
@@ -67,6 +68,7 @@ interface MouseHover {
 
 const NO_HOVER: MouseHover = {
   tab: null,
+  homeSection: null,
   homeLink: null,
   project: null,
   blog: null,
@@ -161,13 +163,13 @@ export function App({ startPhase = "greet" }: { startPhase?: "greet" | "main" })
       return;
     }
 
-    // Intro phase: Enter continues to the main dashboard; Esc quits.
+    // Intro phase: Enter continues to the main dashboard; q / Esc quits.
     if (phase === "greet") {
       if (key.return) {
         setPhase("main");
         return;
       }
-      if (key.escape) {
+      if (input === "q" || key.escape) {
         quit();
         return;
       }
@@ -357,20 +359,30 @@ export function App({ startPhase = "greet" }: { startPhase?: "greet" | "main" })
   const homeLayout = useMemo(() => {
     const w = Math.max(contentWidth - 4, 40);
     const taglineRows = wrapText(profile.tagline, w).length;
-    const building = wrapText(profile.currentlyBuilding.join("  ·  "), Math.floor(w / 2) - 2);
-    const interests = wrapText(profile.interests.join("  ·  "), Math.floor(w / 2) - 2);
-    const cols = Math.max(building.length, interests.length);
-    const linksRelY = 18 + taglineRows + cols;
-    const linksAbsY = CONTENT_TOP + linksRelY;
-    // Each link: "label ↗" with a 3-column gap between links.
+    // Home content rows (0-based within the content area):
+    //   0: name header
+    //   1: location
+    //   2..2+t-1: tagline
+    //   t+2: divider
+    //   t+3: about header
+    //   t+4: currently header
+    //   t+5: learning header
+    //   t+6: divider
+    //   t+7: connect label
+    //   t+8..: connect rows
+    const aboutRow = CONTENT_TOP + 1 + taglineRows + 3;
+    const currentlyRow = aboutRow + 1;
+    const learningRow = currentlyRow + 1;
+    const connectLabelRow = learningRow + 2;
+    const connectStartRow = connectLabelRow + 1;
     const startX = CONTENT_LEFT + 1; // Home paddingLeft = 1
-    const linkXs: number[] = [];
-    let x = startX;
-    for (const s of socials) {
-      linkXs.push(x);
-      x += s.label.length + 2 + 3; // label + " ↗" + gap
-    }
-    return { linksAbsY, linkXs, taglineRows, cols };
+    return {
+      startX,
+      aboutRow,
+      currentlyRow,
+      learningRow,
+      connectStartRow,
+    };
   }, [contentWidth]);
 
   const handleMouse = (event: MouseEvent): void => {
@@ -435,12 +447,39 @@ export function App({ startPhase = "greet" }: { startPhase?: "greet" | "main" })
     if (state.overlay !== "none") return;
 
     if (state.page === "home") {
-      const { linksAbsY, linkXs } = homeLayout;
-      const linkIndex = linkXs.findIndex((lx) => y === linksAbsY && x >= lx && x < lx + 10);
+      const { startX, aboutRow, currentlyRow, learningRow, connectStartRow } = homeLayout;
+      const rowWidth = contentWidth;
+
+      // Accordion header rows: click toggles the section.
+      const sectionAt = (r: number): string | null => {
+        if (r === aboutRow) return "about";
+        if (r === currentlyRow) return "currently";
+        if (r === learningRow) return "learning";
+        return null;
+      };
+
+      const sectionId = y >= CONTENT_TOP && y <= CONTENT_TOP + viewportHeight ? sectionAt(y) : null;
+
       if (event.kind === "move") {
-        setHover((h) => ({ ...h, homeLink: linkIndex >= 0 ? linkIndex : null }));
-      } else if (event.kind === "release" && linkIndex >= 0) {
-        openUrl(socials[linkIndex]?.url ?? "");
+        setHover((h) => ({
+          ...h,
+          homeSection: sectionId,
+          homeLink: sectionId === null && y === connectStartRow ? 0 : null,
+        }));
+        return;
+      }
+
+      if (event.kind === "release") {
+        if (sectionId && x >= startX && x <= startX + rowWidth) {
+          toggleHomeSection(sectionId);
+          return;
+        }
+        // Connect rows: click opens the social URL.
+        const rowIndex = y - connectStartRow;
+        if (rowIndex >= 0 && rowIndex < socials.length) {
+          const url = socials[rowIndex]?.url;
+          if (url) openUrl(url);
+        }
       }
       return;
     }
@@ -636,6 +675,7 @@ export function App({ startPhase = "greet" }: { startPhase?: "greet" | "main" })
         width={contentWidth}
         open={homeOpen}
         focusedSection={homeFocus}
+        hoveredSection={hover.homeSection}
         hoveredLink={hover.homeLink}
       />
     );

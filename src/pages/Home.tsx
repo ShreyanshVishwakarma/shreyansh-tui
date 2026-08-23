@@ -24,6 +24,8 @@ interface HomeProps {
   open: Record<string, boolean>;
   /** Currently keyboard-focused section id. */
   focusedSection?: string | null;
+  /** Hovered section id (mouse). */
+  hoveredSection?: string | null;
   /** Index of the hovered social link (for hover styling). */
   hoveredLink?: number | null;
 }
@@ -33,6 +35,7 @@ export function Home({
   width,
   open,
   focusedSection,
+  hoveredSection,
   hoveredLink,
 }: HomeProps) {
   const w = Math.max(width - 4, 40);
@@ -84,7 +87,7 @@ export function Home({
           label="about"
           width={w}
           open={open["about"] ?? false}
-          focused={focusedSection === "about"}
+          focused={focusedSection === "about" || hoveredSection === "about"}
         >
           <Box flexDirection="column" paddingLeft={2}>
             {bio.map((line, i) => (
@@ -103,7 +106,7 @@ export function Home({
           meta="building"
           width={w}
           open={open["currently"] ?? false}
-          focused={focusedSection === "currently"}
+          focused={focusedSection === "currently" || hoveredSection === "currently"}
         >
           <Box flexDirection="column" paddingLeft={2}>
             {building.map((line, i) => (
@@ -121,7 +124,7 @@ export function Home({
           label="learning"
           width={w}
           open={open["learning"] ?? false}
-          focused={focusedSection === "learning"}
+          focused={focusedSection === "learning" || hoveredSection === "learning"}
         >
           <Box flexDirection="column" paddingLeft={2}>
             {interests.map((line, i) => (

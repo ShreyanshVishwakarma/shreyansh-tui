@@ -47,10 +47,12 @@ if (args.includes("--version") || args.includes("-v") || args.includes("-V")) {
   process.exit(0);
 }
 
-const instance = render(React.createElement(App), { exitOnCtrlC: false });
-
-// Enter the alternate screen so quitting restores the terminal cleanly.
+// Enter the alternate screen BEFORE rendering so the first frame paints
+// onto it (otherwise the greet flashes on the main screen and lingers
+// after exit).
 enterAltScreen();
+
+const instance = render(React.createElement(App), { exitOnCtrlC: false });
 
 // Clean up on quit (q / Ctrl+C / command palette Quit): leave the
 // alternate screen, which also disables mouse tracking and shows the cursor.

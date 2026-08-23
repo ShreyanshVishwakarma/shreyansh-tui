@@ -1,6 +1,10 @@
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 
+const width = Number(process.argv[2] ?? 100);
+const height = Number(process.argv[3] ?? 40);
+const startPhase = process.argv[4] === "main" ? "main" : "greet";
+
 const stdin = new EventEmitter();
 stdin.isTTY = true;
 stdin.setRawMode = () => {};
@@ -20,8 +24,8 @@ stdin.removeListener = (ev) => {
 
 const stdout = new PassThrough();
 stdout.isTTY = true;
-stdout.columns = 100;
-stdout.rows = 30;
+stdout.columns = width;
+stdout.rows = height;
 stdout.off = stdout.removeListener.bind(stdout);
 
 let captured = "";
@@ -34,28 +38,34 @@ const render = inkMod.default ?? inkMod.render;
 const { default: React } = await import("react");
 const { App } = await import("../dist/cli-internal.js");
 
-const startPhase = process.argv[2] === "main" ? "main" : "greet";
-
-// Capture console.error so React warnings surface.
-const errors = [];
-const origError = console.error;
-console.error = (...args) => {
-  errors.push(args.join(" "));
-  origError(...args);
-};
-
 try {
-  const inst = render(
-    React.createElement(App, { startPhase }),
-    { stdin, stdout, exitOnCtrlC: false, patchConsole: false, debug: false },
-  );
-  await new Promise((r) => setTimeout(r, 1500));
-  console.log("captured length:", captured.length);
-  console.log("console errors:", errors.length, errors.slice(0, 5).join("\n---\n"));
-  console.log("first 300:", JSON.stringify(captured.slice(0, 300)));
+  const inst = render(React.createElement(App, { startPhase }), {
+    stdin,
+    stdout,
+    exitOnCtrlC: false,
+    patchConsole: false,
+  });
+
+  await new Promise((r) => setTimeout(r, 1000));
+
+  const frame = strip(captured).slice(-(height + 4));
+  console.log(`=== ${startPhase.toUpperCase()} (${frame.length} rows) ===`);
+  console.log(frame.join("\n"));
+
   inst.unmount();
   process.exit(0);
 } catch (err) {
-  console.error("probe error:", err);
+  console.error("snapshot error:", err);
   process.exit(1);
+}
+
+function strip(raw) {
+  return raw
+    .replace(/\x1b\][^\x07]*\x07/g, "")
+    .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "")
+    .replace(/\x1b[()][0-9A-Z]/g, "")
+    .replace(/\x1b/g, "")
+    .replace(/\x07/g, "")
+    .split("\n")
+    .filter((l) => l.trim().length > 0);
 }

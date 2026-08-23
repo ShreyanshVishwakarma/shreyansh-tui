@@ -2,6 +2,7 @@ import { blank } from "../components/MarkdownView.js";
 import type { StyledLine } from "../components/MarkdownView.js";
 import type { Project } from "../types/index.js";
 import { profile } from "../data/profile.js";
+import { links } from "../data/links.js";
 import { symbols } from "../theme/index.js";
 import { wrapText } from "./wrap.js";
 
@@ -95,30 +96,34 @@ export function aboutLines(width: number): StyledLine[] {
   }
   lines.push(blank());
   lines.push({ text: "EDUCATION", kind: "meta" });
-  lines.push({ text: "B.Tech in Computer Science", kind: "body" });
-  lines.push({ text: "Focus: systems programming and databases", kind: "body" });
+  lines.push({ text: "B.Tech CSE | IIIT Surat", kind: "body" });
+  lines.push({ text: "2023–2027 | CGPA 8.4", kind: "body" });
   lines.push(blank());
   lines.push({ text: "SKILLS", kind: "meta" });
   const skills: Array<[string, string]> = [
-    ["Languages", "TypeScript | Rust | Python | SQL"],
-    ["Frontend", "React | Next.js | Ink"],
-    ["Backend", "Node.js | Postgres | SQLite"],
-    ["Tools", "Neovim | tmux | Docker | Git"],
+    ["Languages", "TypeScript | JavaScript | Rust | Solidity | C"],
+    ["Frontend", "Next.js 15 | React 19 | Tailwind CSS | GSAP"],
+    ["Backend", "Node.js | Express.js | Convex | Socket.io"],
+    ["Blockchain", "Ethereum | Smart Contracts | Web3"],
+    ["Database", "MongoDB | Redis | Convex DB"],
+    ["Tools", "Git | GitHub | Vercel | AWS"],
   ];
   for (const [label, list] of skills) {
     lines.push({ text: `${label.padEnd(12)}${list}`, kind: "body" });
   }
   lines.push(blank());
   lines.push({ text: "INTERESTS", kind: "meta" });
-  lines.push({ text: profile.interests.join(`  ${symbols.middot}  `), kind: "body" });
+  lines.push({ text: profile.interests.join("  |  "), kind: "body" });
   lines.push(blank());
   lines.push({ text: "", kind: "rule" });
   lines.push(blank());
   lines.push({ text: "LINKS", kind: "meta" });
-  lines.push({ text: "GitHub      github.com/" + profile.handle, kind: "body" });
-  lines.push({ text: "LinkedIn    linkedin.com/in/" + profile.handle, kind: "body" });
+  lines.push({ text: `GitHub      ${links.github.replace("https://", "")}`, kind: "body" });
+  lines.push({ text: `LinkedIn    ${links.linkedin.replace("https://www.", "")}`, kind: "body" });
+  lines.push({ text: `X (Twitter) ${links.twitter.replace("https://", "")}`, kind: "body" });
+  lines.push({ text: `Website     ${links.website.replace("https://", "")}`, kind: "body" });
   lines.push({
-    text: "Email       " + profile.email.replace("mailto:", ""),
+    text: `Email       ${profile.email.replace("mailto:", "")}`,
     kind: "body",
   });
   return lines;

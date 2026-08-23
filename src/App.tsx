@@ -45,10 +45,6 @@ const PAGE_LABELS: Record<string, string> = {
   about: "about",
 };
 
-/** Home accordion section order (for Tab/Shift+Tab and digit jumps). */
-const HOME_SECTIONS = ["about", "currently", "learning"] as const;
-type HomeSection = (typeof HOME_SECTIONS)[number];
-
 /** Shell geometry — must match Shell.tsx. */
 const PAD = 3;
 const CONTENT_LEFT = PAD + 1; // 1-based column where the content area starts.
@@ -59,17 +55,11 @@ export function App({
   startPage,
 }: {
   startPhase?: "greet" | "main";
-  startPage?: "projects";
+  startPage?: Page;
 }) {
   const [phase, setPhase] = useState<"greet" | "main">(startPhase);
   const [state, dispatch] = useReducer(reducer, startPage ? { ...initialState, page: startPage } : initialState);
   const [expanded, setExpanded] = useState<boolean[]>(initialExpanded);
-  const [homeOpen, setHomeOpen] = useState<Record<string, boolean>>({
-    about: false,
-    currently: false,
-    learning: false,
-  });
-  const [homeFocus, setHomeFocus] = useState<string | null>("about");
   const [fraction, setFraction] = useState(0);
   const scrollRef = useRef<ScrollHandle | null>(null);
   const { exit } = useApp();
@@ -182,11 +172,6 @@ export function App({
     if (input === "l" || key.rightArrow) return void dispatch({ type: "page-right" });
 
     if (key.return) {
-      if (state.page === "home") {
-        // Enter toggles the focused home accordion section.
-        if (homeFocus) toggleHomeSection(homeFocus);
-        return;
-      }
       if (state.page === "collection") {
         toggleCollectionRow(state.collectionRow);
       } else if (
@@ -197,23 +182,6 @@ export function App({
         dispatch({ type: "select" });
       }
       return;
-    }
-
-    // Home accordion focus movement (Tab / Shift+Tab / digits).
-    if (state.page === "home") {
-      if (key.tab) {
-        const dir = key.shift ? -1 : 1;
-        const idx = HOME_SECTIONS.indexOf(homeFocus as HomeSection);
-        const next = HOME_SECTIONS[(idx + dir + HOME_SECTIONS.length) % HOME_SECTIONS.length];
-        if (next) setHomeFocus(next);
-        return;
-      }
-      const digit = Number.parseInt(input, 10);
-      if (!Number.isNaN(digit) && digit >= 1 && digit <= HOME_SECTIONS.length) {
-        const section = HOME_SECTIONS[digit - 1];
-        if (section) setHomeFocus(section);
-        return;
-      }
     }
 
     // Scroll contexts (home / about / detail views).
@@ -271,11 +239,6 @@ export function App({
     setExpanded((prev) =>
       prev.map((open, i) => (i === row.categoryIndex ? !open : open)),
     );
-  }
-
-  function toggleHomeSection(id: string): void {
-    setHomeOpen((prev) => ({ ...prev, [id]: !(prev[id] ?? false) }));
-    setHomeFocus(id);
   }
 
   const counts = {
@@ -519,9 +482,6 @@ export function App({
     content = (
       <Home
         width={contentWidth}
-        open={homeOpen}
-        focusedSection={homeFocus}
-        onToggleSection={toggleHomeSection}
         onLinkClick={(i) => {
           const url = socials[i]?.url;
           if (url) openUrl(url);
@@ -557,6 +517,7 @@ export function App({
           posts={blogIndex}
           selectedIndex={state.blogsIndex}
           width={contentWidth}
+          height={viewportHeight}
         />
       ) : activeBlog ? (
         <Box flexDirection="column" flexGrow={1}>
@@ -582,6 +543,8 @@ export function App({
         rows={collectionRows}
         selectedRow={state.collectionRow}
         width={contentWidth}
+        onToggleRow={toggleCollectionRow}
+        onOpenLink={(url) => openUrl(url)}
       />
     );
   } else if (state.page === "about") {

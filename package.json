@@ -1,15 +1,18 @@
 {
-  "name": "shreyansh-tui",
+  "name": "shreyansh",
   "version": "0.1.0",
-  "description": "Interactive terminal portfolio for Shreyansh — a personal website that lives in your terminal.",
+  "description": "Interactive terminal portfolio by Shreyansh Vishwakarma — a personal website that lives in your terminal.",
   "type": "module",
   "bin": {
-    "shreyansh-tui": "./dist/cli.js"
+    "shreyansh": "./dist/cli.js"
   },
   "files": [
     "dist",
     "content"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=18"
   },
@@ -18,7 +21,7 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "prepack": "npm run build",
+    "prepack": "npm run typecheck && npm run build",
     "start": "node dist/cli.js"
   },
   "keywords": [
@@ -31,11 +34,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shreyansh/shreyansh-tui.git"
+    "url": "git+https://github.com/ShreyanshVishwakarma/shreyansh-tui.git"
   },
-  "homepage": "https://github.com/shreyansh/shreyansh-tui#readme",
+  "homepage": "https://github.com/ShreyanshVishwakarma/shreyansh-tui#readme",
   "bugs": {
-    "url": "https://github.com/shreyansh/shreyansh-tui/issues"
+    "url": "https://github.com/ShreyanshVishwakarma/shreyansh-tui/issues"
   },
   "license": "MIT",
   "dependencies": {

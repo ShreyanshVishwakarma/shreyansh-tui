@@ -1,15 +1,15 @@
-# shreyansh-tui
+# shreyansh
 
 > A personal portfolio that lives in your terminal.
 
 Run it instantly — no install, no clone:
 
 ```bash
-npx shreyansh-tui
+npx shreyansh
 ```
 
 ```bash
-bunx shreyansh-tui
+bunx shreyansh
 ```
 
 <!-- TODO: replace with a real screenshot/GIF after first run
@@ -64,8 +64,8 @@ Edit those files, rebuild, publish. The semantic theme is centralized in
 ## CLI
 
 ```bash
-shreyansh-tui --help      # usage + shortcuts
-shreyansh-tui --version   # version number
+shreyansh --help      # usage + shortcuts
+shreyansh --version   # version number
 ```
 
 ## Development
@@ -90,8 +90,11 @@ Don't trust dev mode — test the artifact:
 ```bash
 npm run build
 npm pack
-npx ./shreyansh-tui-0.1.0.tgz
+npx ./shreyansh-0.1.0.tgz
 ```
+
+> Tarball name reflects the current `version` in `package.json` — the file above
+> is `shreyansh-<version>.tgz`.
 
 ## Publishing
 

@@ -24,10 +24,10 @@ const args = process.argv.slice(2);
 if (args.includes("--help") || args.includes("-h")) {
   const version = readVersion();
   process.stdout.write(`
-  shreyansh-tui v${version} — a personal portfolio in your terminal
+  shreyansh v${version} — a personal portfolio in your terminal
 
   Usage
-    $ npx shreyansh-tui [options]
+    $ npx shreyansh [options]
 
   Options
     --help       Show this help
@@ -44,7 +44,7 @@ if (args.includes("--help") || args.includes("-h")) {
 }
 
 if (args.includes("--version") || args.includes("-v") || args.includes("-V")) {
-  process.stdout.write(`shreyansh-tui v${readVersion()}\n`);
+  process.stdout.write(`shreyansh v${readVersion()}\n`);
   process.exit(0);
 }
 

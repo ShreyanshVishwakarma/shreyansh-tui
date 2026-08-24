@@ -53,7 +53,11 @@ if (args.includes("--version") || args.includes("-v") || args.includes("-V")) {
 // after exit).
 enterAltScreen();
 
-const instance = render(React.createElement(App), { exitOnCtrlC: false });
+// Start on the greet (gravity-title launch moment); Enter advances into the
+// main portfolio dashboard.
+const instance = render(React.createElement(App, { startPhase: "greet" }), {
+  exitOnCtrlC: false,
+});
 
 // Clean up on quit (q / Ctrl+C / command palette Quit): leave the
 // alternate screen, which also disables mouse tracking and shows the cursor.

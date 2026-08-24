@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ink, motionReduced, symbols, timing } from "../theme/index.js";
 import { useClock } from "../hooks/useClock.js";
 import { useClickableRect } from "../hooks/useClickableRect.js";
+import { GravityType } from "./GravityType.js";
 
 interface GreetProps {
   description: string;
@@ -11,7 +12,11 @@ interface GreetProps {
   onEnter(): void;
 }
 
-/** A calm, low-noise entry point before the full portfolio shell. */
+/**
+ * The launch moment: the name assembles as a gravity particle field — it warps
+ * out and reforms once on entry, then the energy cursor appears and sweeps the
+ * seam between the two names. Enter continues into the portfolio shell.
+ */
 export function Greet({ description, width, height, onEnter }: GreetProps) {
   const time = useClock(timing.clock);
   const [hovering, setHovering] = useState(false);
@@ -20,8 +25,8 @@ export function Greet({ description, width, height, onEnter }: GreetProps) {
 
   useEffect(() => {
     if (motionReduced) return;
-    const primary = setTimeout(() => setStage(1), timing.greetingPrimary);
-    const action = setTimeout(() => setStage(2), timing.greetingAction);
+    const primary = setTimeout(() => setStage(1), timing.greetingPrimary + 300);
+    const action = setTimeout(() => setStage(2), timing.greetingAction + 300);
     return () => {
       clearTimeout(primary);
       clearTimeout(action);
@@ -30,7 +35,16 @@ export function Greet({ description, width, height, onEnter }: GreetProps) {
 
   return (
     <Box flexDirection="column" width={width} height={height} alignItems="center" justifyContent="center">
-      <Text color={ink.faint}>SHREYANSH VISHWAKARMA</Text>
+      <Box>
+        <GravityType
+          autoWarp
+          interactive
+          warpOnEnter={false}
+          autoSweep
+          sweepDelay={timing.greetingAction + 300}
+          hint="h j k l / ←↑↓→ move the ◉ energy field · Enter continues"
+        />
+      </Box>
       {stage >= 1 ? (
         <>
           <Box marginTop={1}><Text color={ink.text} bold>Developer portfolio</Text></Box>

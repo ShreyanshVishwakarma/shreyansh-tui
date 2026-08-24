@@ -43,8 +43,12 @@ export function CommandPalette({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
 
-  // Frame overhead: border(2) + paddingY(2) + prompt(1) + margins/dividers(~6) + footer(1).
-  const fitVisible = maxHeight !== undefined ? Math.max(Math.min(maxVisible, maxHeight - 10), 3) : maxVisible;
+  // Short terminals retain the input and one focused result rather than
+  // letting the palette fall behind the status bar.
+  const compact = maxHeight !== undefined && maxHeight < 15;
+  const fitVisible = maxHeight !== undefined
+    ? Math.max(Math.min(maxVisible, maxHeight - (compact ? 5 : 10)), compact ? 1 : 3)
+    : maxVisible;
 
   const results = useMemo(() => {
     const scored = commands
@@ -67,11 +71,11 @@ export function CommandPalette({
       else onClose();
       return;
     }
-    if (key.upArrow) {
+    if (key.upArrow || input === "k") {
       setSelected(Math.max(clamped - 1, 0));
       return;
     }
-    if (key.downArrow) {
+    if (key.downArrow || input === "j") {
       setSelected(Math.min(clamped + 1, results.length - 1));
       return;
     }
@@ -87,11 +91,12 @@ export function CommandPalette({
     }
   });
 
-  const visible = results.slice(0, fitVisible);
-  const inner = Math.max(width - 4, 30);
+  const firstVisible = Math.max(0, Math.min(clamped - Math.floor(fitVisible / 2), results.length - fitVisible));
+  const visible = results.slice(firstVisible, firstVisible + fitVisible);
+  const inner = Math.max(width - 4, 24);
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={ink.borderStrong} width={width} paddingX={1} paddingY={1}>
+    <Box flexDirection="column" borderStyle="round" borderColor={ink.borderStrong} width={Math.max(width, 30)} paddingX={1} paddingY={compact ? 0 : 1}>
       {/* Prompt line */}
       <Box>
         <Text color={ink.muted}>{"› "}</Text>
@@ -100,17 +105,15 @@ export function CommandPalette({
         </Text>
       </Box>
 
-      <Box marginTop={1}>
-        <Divider width={inner} />
-      </Box>
+      {!compact ? <Box marginTop={1}><Divider width={inner} /></Box> : null}
 
       {/* Results */}
-      <Box flexDirection="column" marginTop={1}>
+      <Box flexDirection="column" marginTop={compact ? 0 : 1}>
         {visible.length === 0 ? (
           <Text color={ink.muted}>{"  "}No matching commands</Text>
         ) : (
           visible.map((command, i) => {
-            const active = i === clamped;
+            const active = firstVisible + i === clamped;
             const group = GROUPS[command.hint ?? ""] ?? "";
             return (
               <Box key={command.id} flexDirection="column">
@@ -132,18 +135,14 @@ export function CommandPalette({
         )}
       </Box>
 
-      <Box marginTop={1}>
-        <Divider width={inner} />
-      </Box>
+      {!compact ? <Box marginTop={1}><Divider width={inner} /></Box> : null}
 
       {/* Footer hints */}
-      <Box marginTop={1} justifyContent="space-between">
+      <Box marginTop={compact ? 0 : 1} justifyContent="space-between">
         <Text color={ink.faint}>
-          ↑↓ navigate{"   "}↵ select{"   "}esc close
+          {compact ? "↑↓ / j k  ↵ run  esc" : "↑↓ / j k navigate   ↵ run   esc close"}
         </Text>
-        <Text color={ink.faint}>
-          {results.length > fitVisible ? `${results.length} results` : ""}
-        </Text>
+        {!compact ? <Text color={ink.faint}>{`${results.length} result${results.length === 1 ? "" : "s"}`}</Text> : null}
       </Box>
     </Box>
   );

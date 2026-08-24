@@ -1,128 +1,81 @@
 import { Box, Text } from "ink";
 import type { BlogMeta } from "../types/index.js";
 import { ink, space, symbols } from "../theme/index.js";
-import { SectionLabel } from "../components/SectionLabel.js";
 import { Divider } from "../components/Divider.js";
+import { SectionLabel } from "../components/SectionLabel.js";
 import { wrapText } from "../utils/wrap.js";
 
 interface BlogListProps {
   posts: BlogMeta[];
   selectedIndex: number;
   width: number;
-  /** Available content rows. */
   height: number;
 }
 
-/** Split a date like "22 May 2026" into a short date for the grid. */
-function shortDate(date: string): string {
-  const parts = date.split(" ");
-  return parts.length >= 2 ? `${parts[0]} ${(parts[1] ?? "").slice(0, 3)}` : date;
-}
-
-/**
- * Blogs — a two-pane publication grid:
- *
- *   ◆ WRITING
- *   ┌──────────────────────────────┬─────────────────────────────┐
- *   │ 22 MAY  Linked Lists in JS…  │  Linked Lists in JS and Rust │
- *   │ 22 MAY  Welcome to My Blog   │  Summer break is weird…      │
- *   │                              │  #javascript #rust #dsa      │
- *   │                              │  [ read → ]                  │
- *   └──────────────────────────────┴─────────────────────────────┘
- */
+/** Publication index: a split preview on wide terminals, focused flow elsewhere. */
 export function BlogList({ posts, selectedIndex, width, height }: BlogListProps) {
-  const w = Math.max(width - 8, 40);
-  const listW = Math.floor(w * 0.4);
-  const paneW = w - listW - 1; // 1 column gutter
+  const contentWidth = Math.max(width - 2, 30);
+  const wide = contentWidth >= 82;
+  const indexWidth = wide ? Math.floor(contentWidth * 0.38) : contentWidth;
+  const previewWidth = wide ? contentWidth - indexWidth - 4 : contentWidth;
+  const visibleCount = Math.max(Math.min(height - 4, posts.length), 3);
+  const start = Math.max(0, Math.min(selectedIndex - Math.floor(visibleCount / 2), posts.length - visibleCount));
+  const visible = posts.slice(start, start + visibleCount);
   const selected = posts[selectedIndex];
 
-  const visiblePosts = posts.slice(0, Math.max(height - 4, 3));
-
   return (
-    <Box flexDirection="column" paddingLeft={space.xs} paddingTop={space.xs}>
-      <SectionLabel marker={symbols.diamond}>Writing</SectionLabel>
-
+    <Box flexDirection="column" paddingLeft={space.xxs} paddingTop={space.xs}>
+      <Box justifyContent="space-between" width={contentWidth}>
+        <SectionLabel marker={symbols.diamond}>Writing</SectionLabel>
+        <Text color={ink.faint}>{selectedIndex + 1}/{posts.length}</Text>
+      </Box>
       {posts.length === 0 ? (
         <Text color={ink.muted}>No posts yet — check back soon.</Text>
       ) : (
-        <Box flexDirection="row" marginTop={space.sm} gap={1}>
-          {/* Left: post index */}
-          <Box flexDirection="column" width={listW}>
-            {visiblePosts.map((post, i) => {
-              const sel = i === selectedIndex;
-              const date = shortDate(post.date).toUpperCase();
-              const title = post.title.length > listW - 10
-                ? `${post.title.slice(0, listW - 13)}${symbols.ellipsis}`
-                : post.title;
-              return (
-                <Box key={post.slug} flexDirection="column" marginBottom={1}>
-                  <Box>
-                    <Box width={8}>
-                      <Text color={sel ? ink.text : ink.faint} bold={sel}>
-                        {date}
-                      </Text>
-                    </Box>
-                    <Text color={sel ? ink.text : ink.muted} bold={sel}>
-                      {title}
-                    </Text>
-                  </Box>
-                  {sel ? (
-                    <Box width={listW}>
-                      <Text color={ink.faint}>{"─".repeat(Math.max(4, listW - 2))}</Text>
-                    </Box>
-                  ) : null}
-                </Box>
-              );
-            })}
-          </Box>
-
-          {/* Vertical divider */}
-          <Box flexDirection="column">
-            {Array.from({ length: Math.max(height - 2, 4) }, (_, i) => (
-              <Text key={i} color={ink.faint}>
-                │
-              </Text>
+        <Box flexDirection={wide ? "row" : "column"} marginTop={space.sm} gap={wide ? space.md : 1}>
+          <Box flexDirection="column" width={indexWidth}>
+            {visible.map((post, offset) => (
+              <PostRow
+                key={post.slug}
+                post={post}
+                selected={start + offset === selectedIndex}
+                width={indexWidth}
+              />
             ))}
           </Box>
-
-          {/* Right: selected post preview */}
-          {selected ? (
-            <Box flexDirection="column" width={paneW}>
-              <Text color={ink.text} bold>
-                {selected.title}
-              </Text>
-              <Box marginTop={1}>
-                <Text color={ink.muted}>
-                  {selected.date} | {selected.readTime !== undefined ? `${selected.readTime} min` : ""}
-                </Text>
-              </Box>
-              <Box flexDirection="column" marginTop={1}>
-                {wrapText(selected.summary, Math.max(paneW - 2, 20)).map((line, i) => (
-                  <Text key={i} color={ink.secondary}>
-                    {line}
-                  </Text>
-                ))}
-              </Box>
-              <Box flexDirection="row" marginTop={1} gap={1}>
-                {selected.tags.map((t) => (
-                  <Text key={t} color={ink.faint}>
-                    #{t}
-                  </Text>
-                ))}
-              </Box>
-              <Box marginTop={2}>
-                <Text color={ink.text} bold>
-                  {`[ read ${symbols.arrowRight} ]`}
-                </Text>
-              </Box>
-            </Box>
-          ) : null}
+          {selected ? <PostPreview post={selected} width={previewWidth} compact={!wide} /> : null}
         </Box>
       )}
+    </Box>
+  );
+}
 
-      <Box marginTop={space.sm}>
-        <Divider width={Math.min(w, 44)} />
+function PostRow({ post, selected, width }: { post: BlogMeta; selected: boolean; width: number }) {
+  const title = wrapText(post.title, Math.max(width - 8, 18))[0] ?? post.title;
+  return (
+    <Box flexDirection="column" marginBottom={1} width={width}>
+      <Box>
+        <Text color={selected ? ink.accent : ink.faint} bold={selected}>{selected ? `${symbols.arrowRight} ` : "  "}</Text>
+        <Text color={selected ? ink.text : ink.secondary} bold={selected}>{title}</Text>
       </Box>
+      <Text color={ink.muted}>{"    "}{post.date}  {symbols.middot}  {post.readTime ?? "?"} min</Text>
+    </Box>
+  );
+}
+
+function PostPreview({ post, width, compact }: { post: BlogMeta; width: number; compact: boolean }) {
+  const summary = wrapText(post.summary, Math.max(width - 2, 22));
+  return (
+    <Box flexDirection="column" width={width} marginTop={compact ? 1 : 0}>
+      {compact ? <Divider width={width} /> : null}
+      <Text color={ink.accent} bold>{post.title}</Text>
+      <Box flexDirection="column" marginTop={1}>
+        {summary.slice(0, compact ? 3 : 5).map((line, index) => <Text key={index} color={ink.secondary}>{line}</Text>)}
+      </Box>
+      <Box marginTop={1} flexWrap="wrap">
+        {post.tags.map((tag, index) => <Text key={tag} color={ink.muted}>{index > 0 ? "  " : ""}#{tag}</Text>)}
+      </Box>
+      <Box marginTop={1}><Text color={ink.faint}>{symbols.arrowRight} enter to read</Text></Box>
     </Box>
   );
 }

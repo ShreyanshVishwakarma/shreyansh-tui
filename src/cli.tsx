@@ -36,8 +36,9 @@ if (args.includes("--help") || args.includes("-h")) {
   Keys
     h/l or arrows   Switch sections     j/k or arrows   Move / scroll
     Enter           Select              Esc             Back
-    Ctrl+K          Command palette     ?               Shortcuts
-    g / G           Top / bottom        q or Ctrl+C     Quit
+    L               Switch perspective  Ctrl+K          Command palette
+    g / G           Top / bottom        ?               Shortcuts
+    q or Ctrl+C     Quit
 `);
   process.exit(0);
 }

@@ -14,7 +14,8 @@ interface HelpOverlayProps {
 
 /** Full-surface shortcuts reference — framed, grouped, quiet. */
 export function HelpOverlay({ groups, width = 56 }: HelpOverlayProps) {
-  const inner = Math.max(width - 6, 30);
+  const panelWidth = Math.max(Math.min(width, 64), 30);
+  const inner = Math.max(panelWidth - 6, 24);
 
   return (
     <Box flexDirection="column" alignItems="center" flexGrow={1}>
@@ -22,7 +23,7 @@ export function HelpOverlay({ groups, width = 56 }: HelpOverlayProps) {
         flexDirection="column"
         borderStyle="round"
         borderColor={ink.borderStrong}
-        width={width}
+        width={panelWidth}
         paddingX={2}
         paddingY={1}
       >
@@ -39,7 +40,7 @@ export function HelpOverlay({ groups, width = 56 }: HelpOverlayProps) {
             <Box flexDirection="column" marginTop={1}>
               {group.rows.map(([keys, description]) => (
                 <Box key={keys} width={inner}>
-                  <Text color={ink.faint}>{keys.padEnd(16)}</Text>
+                  <Text color={ink.faint}>{keys.padEnd(Math.min(16, Math.floor(inner / 2)))}</Text>
                   <Text color={ink.secondary}>{description}</Text>
                 </Box>
               ))}

@@ -1,4 +1,4 @@
-export type Page = "home" | "projects" | "blogs" | "collection" | "about";
+export type Page = "home" | "projects" | "blogs" | "about";
 
 export type Overlay = "none" | "palette" | "help";
 
@@ -36,17 +36,6 @@ export interface BlogMeta {
   readTime?: number;
 }
 
-export interface CollectionItem {
-  name: string;
-  note: string;
-  url?: string;
-}
-
-export interface CollectionCategory {
-  id: string;
-  label: string;
-  items: CollectionItem[];
-}
 
 export interface SocialLink {
   label: string;

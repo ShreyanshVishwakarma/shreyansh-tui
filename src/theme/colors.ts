@@ -1,35 +1,30 @@
 /**
- * Palette — pure monochrome editorial.
- *
- * Neutral charcoal background, warm-gray text ramp. No accent color, no
- * tinted surfaces. Hierarchy is expressed through brightness (body →
- * secondary → muted → faint) and weight (bold for active/selected).
+ * Semantic terminal palette. Nearly everything is neutral; cobalt is reserved
+ * for the active cursor and direct actions so a screen has one focal point.
  */
+const noColor = Boolean(process.env.NO_COLOR);
+const tone = (value: string): string | undefined => (noColor ? undefined : value);
 
 export const palette = {
-  /** Reserved key — kept neutral gray so nothing reads as a color accent. */
-  accent: "#8a8a8a",
-  accentDim: "#5a5a5a",
-  accentDeep: "#3a3a3a",
-
-  /** Foreground ramp — warm gray. */
+  accent: tone("#78a9ff"),
+  accentDim: tone("#466caa"),
+  accentDeep: tone("#263a59"),
   fg: {
-    0: "#e6e4e0", // body
-    1: "#b8b6b0", // secondary
-    2: "#8a8880", // muted
-    3: "#5a5850", // faint (hairlines, ghost text)
+    0: tone("#e8e6e1"),
+    1: tone("#b9b7b0"),
+    2: tone("#83817a"),
+    3: tone("#54534e"),
   },
-
-  /** Background — neutral charcoal. */
   bg: {
-    base: "#101010",
-    raised: "#171717",
-    active: "#1f1f1f",
+    base: tone("#101111"),
+    raised: tone("#171818"),
+    active: tone("#202328"),
   },
-
-  /** Borders / hairlines. */
-  border: "#2e2e2e",
-  borderStrong: "#444444",
+  border: tone("#303230"),
+  borderStrong: tone("#50534f"),
+  success: tone("#9bc58d"),
+  warning: tone("#d4b16a"),
+  error: tone("#d88c8c"),
 } as const;
 
 export type Palette = typeof palette;

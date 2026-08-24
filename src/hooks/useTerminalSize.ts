@@ -29,8 +29,18 @@ export function useTerminalSizeSafe(): TerminalSize {
   return size;
 }
 
-export const MIN_COLUMNS = 62;
-export const MIN_ROWS = 18;
+/** Only reject a terminal that cannot preserve a readable focused row. */
+export const MIN_COLUMNS = 40;
+export const MIN_ROWS = 12;
+
+export type LayoutMode = "wide" | "normal" | "narrow" | "short";
+
+export function layoutMode({ columns, rows }: TerminalSize): LayoutMode {
+  if (rows < 20) return "short";
+  if (columns < 64) return "narrow";
+  if (columns >= 104) return "wide";
+  return "normal";
+}
 
 export function isTooSmall({ columns, rows }: TerminalSize): boolean {
   return columns < MIN_COLUMNS || rows < MIN_ROWS;

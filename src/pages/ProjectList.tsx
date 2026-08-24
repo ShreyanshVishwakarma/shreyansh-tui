@@ -1,6 +1,7 @@
 import { Box, Text } from "ink";
 import type { Project } from "../types/index.js";
 import { ink, space, symbols } from "../theme/index.js";
+import { Divider } from "../components/Divider.js";
 import { SectionLabel } from "../components/SectionLabel.js";
 import { wrapText } from "../utils/wrap.js";
 
@@ -8,105 +9,87 @@ interface ProjectListProps {
   projects: Project[];
   selectedIndex: number;
   width: number;
-  /** Available content rows (used to window the visible list). */
   height: number;
 }
 
-function projectHeight(project: Project, w: number, selected: boolean): number {
-  const desc = wrapText(project.description, w - 6).length;
-  let h = 1 + desc + 1; // name + description + stack
-  if (selected) h += 2; // extra "→ open" hint + gap
-  h += space.sm; // bottom margin
-  return h;
-}
-
-/** Editorial index — numbered entries, quiet metadata, accent on selection. */
+/** Work index with an always-visible selected-project brief on spacious terminals. */
 export function ProjectList({ projects, selectedIndex, width, height }: ProjectListProps) {
-  const w = Math.max(width - 8, 40);
-
-  // Window the list so the selected project stays visible: start at the
-  // selected index and back up while the tail fits. Then render only the
-  // projects that fit within `height` rows.
-  const heights = projects.map((p, i) => projectHeight(p, w, i === selectedIndex));
-  const tailFits = (from: number): boolean => {
-    let total = 0;
-    for (let i = from; i < projects.length; i++) {
-      total += heights[i] ?? 0;
-      if (total > height) return false;
-    }
-    return true;
-  };
-
-  let start = 0;
-  while (start < selectedIndex && !tailFits(start)) start += 1;
-
-  // Count how many projects fit from `start`.
-  let count = 0;
-  let total = 0;
-  for (let i = start; i < projects.length; i++) {
-    if (total + (heights[i] ?? 0) > height) break;
-    total += heights[i] ?? 0;
-    count += 1;
-  }
-  count = Math.max(count, 1);
-
-  const visible = projects.slice(start, start + count);
+  const contentWidth = Math.max(width - 2, 30);
+  const wide = contentWidth >= 88;
+  const listWidth = wide ? Math.floor(contentWidth * 0.43) : contentWidth;
+  const detailWidth = wide ? contentWidth - listWidth - 4 : contentWidth;
+  const visibleCount = Math.max(Math.min(height - 4, projects.length), 3);
+  const start = Math.max(0, Math.min(selectedIndex - Math.floor(visibleCount / 2), projects.length - visibleCount));
+  const visible = projects.slice(start, start + visibleCount);
+  const selected = projects[selectedIndex];
 
   return (
-    <Box flexDirection="column" paddingLeft={space.xs} paddingTop={space.xs}>
-      <SectionLabel marker={symbols.diamond}>
-        {`Selected work${start > 0 ? ` · ${start + 1}/${projects.length}` : ""}`}
-      </SectionLabel>
-      <Box flexDirection="column" marginTop={space.sm}>
-        {visible.map((project, vi) => {
-          const i = start + vi;
-          const selected = i === selectedIndex;
-          const num = String(i + 1).padStart(2, "0");
-          const desc = wrapText(project.description, w - 6);
-          return (
-            <Box key={project.name} flexDirection="column" marginBottom={space.sm} width={w}>
-              <Box>
-                <Text color={selected ? ink.text : ink.faint} bold={selected}>
-                  {num}
-                </Text>
-                <Text color={selected ? ink.text : ink.muted} bold={selected}>
-                  {"  "}
-                  {project.name}
-                </Text>
-                {project.year ? (
-                  <Text color={ink.faint}>{"  "}{project.year}</Text>
-                ) : null}
-              </Box>
-              <Box flexDirection="column">
-                {desc.map((line, di) => (
-                  <Text key={di} color={selected ? ink.secondary : ink.muted}>
-                    {"    "}
-                    {line}
-                  </Text>
-                ))}
-              </Box>
-              <Box marginTop={1}>
-                <Text color={ink.muted}>
-                  {"    "}
-                  {project.technologies.map((t, ti) => (
-                    <Text key={t} color={ink.secondary}>
-                      {ti > 0 ? "  |  " : ""}
-                      {t}
-                    </Text>
-                  ))}
-                </Text>
-              </Box>
-              {selected ? (
-                <Box marginTop={1}>
-                  <Text color={ink.faint}>
-                    {"    "}
-                    {symbols.arrowRight} open
-                  </Text>
-                </Box>
-              ) : null}
-            </Box>
-          );
-        })}
+    <Box flexDirection="column" paddingLeft={space.xxs} paddingTop={space.xs}>
+      <Box justifyContent="space-between" width={contentWidth}>
+        <SectionLabel marker={symbols.diamond}>Selected work</SectionLabel>
+        <Text color={ink.faint}>{selectedIndex + 1}/{projects.length}</Text>
+      </Box>
+      <Box flexDirection={wide ? "row" : "column"} marginTop={space.sm} gap={wide ? space.md : 1}>
+        <Box flexDirection="column" width={listWidth}>
+          {visible.map((project, offset) => (
+            <ProjectRow
+              key={project.name}
+              project={project}
+              index={start + offset}
+              selected={start + offset === selectedIndex}
+              width={listWidth}
+            />
+          ))}
+          {start > 0 || start + visible.length < projects.length ? (
+            <Text color={ink.faint}>{symbols.arrowUp}/{symbols.arrowDown} more projects</Text>
+          ) : null}
+        </Box>
+        {selected ? (
+          <ProjectBrief project={selected} width={detailWidth} compact={!wide} />
+        ) : null}
+      </Box>
+    </Box>
+  );
+}
+
+function ProjectRow({ project, index, selected, width }: { project: Project; index: number; selected: boolean; width: number }) {
+  const description = wrapText(project.description, Math.max(width - 6, 24))[0] ?? project.description;
+  return (
+    <Box flexDirection="column" marginBottom={1} width={width}>
+      <Box>
+        <Text color={selected ? ink.accent : ink.faint} bold={selected}>
+          {selected ? `${symbols.arrowRight} ` : "  "}{String(index + 1).padStart(2, "0")}
+        </Text>
+        <Text color={selected ? ink.text : ink.secondary} bold={selected}>  {project.name}</Text>
+        <Text color={ink.faint}>  {project.year}</Text>
+      </Box>
+      <Text color={selected ? ink.secondary : ink.muted}>{"     "}{description}</Text>
+    </Box>
+  );
+}
+
+function ProjectBrief({ project, width, compact }: { project: Project; width: number; compact: boolean }) {
+  const summary = wrapText(project.description, Math.max(width - 2, 26));
+  const decision = project.features?.[0] ?? project.longDescription[1];
+  return (
+    <Box flexDirection="column" width={width} marginTop={compact ? 1 : 0}>
+      {compact ? <Divider width={width} /> : null}
+      <Text color={ink.accent} bold>{project.name}</Text>
+      <Box flexDirection="column" marginTop={1}>
+        {summary.slice(0, compact ? 2 : 3).map((line, index) => <Text key={index} color={ink.secondary}>{line}</Text>)}
+      </Box>
+      <Box marginTop={1}>
+        <Text color={ink.muted}>STACK  </Text>
+        <Text color={ink.secondary}>{project.technologies.join(` ${symbols.middot} `)}</Text>
+      </Box>
+      {decision ? (
+        <Box marginTop={1}>
+          <Text color={ink.muted}>FOCUS  </Text>
+          <Text color={ink.secondary}>{decision}</Text>
+        </Box>
+      ) : null}
+      <Box marginTop={1}>
+        <Text color={ink.faint}>{symbols.arrowRight} enter to view project details</Text>
       </Box>
     </Box>
   );

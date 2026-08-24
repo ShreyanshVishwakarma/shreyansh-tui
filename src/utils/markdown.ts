@@ -13,16 +13,19 @@ interface RawToken {
   depth?: number;
   text?: string;
   lang?: string;
+  href?: string;
   tokens?: RawToken[];
   items?: RawToken[];
 }
 
 /** Flatten inline markdown (links, emphasis) to plain text. */
 function inlineText(token: RawToken): string {
-  if (token.tokens && token.tokens.length > 0) {
-    return token.tokens.map(inlineText).join("");
-  }
-  return token.text ?? "";
+  const text = token.tokens && token.tokens.length > 0
+    ? token.tokens.map(inlineText).join("")
+    : token.text ?? "";
+  // Keeping the destination makes links useful in a terminal even without
+  // OSC-8 support, while plain emphasis remains quiet text.
+  return token.type === "link" && token.href ? `${text} <${token.href}>` : text;
 }
 
 /** Parse a markdown string into a flat list of renderable blocks. */

@@ -13,11 +13,12 @@ import { ScrollableLines } from "./components/ScrollableLines.js";
 import type { ScrollHandle } from "./components/ScrollableLines.js";
 import { buildMarkdownLines, blank } from "./components/MarkdownView.js";
 import { Greet } from "./components/Greet.js";
-import { Home } from "./pages/Home.js";
+import { Home, LENSES, lensLabel, type Lens } from "./pages/Home.js";
 import { ProjectList } from "./pages/ProjectList.js";
 import { BlogList } from "./pages/BlogList.js";
 import { BlogHeader, BlogFooter } from "./pages/BlogChrome.js";
-import { Collection, flattenCollection, initialExpanded } from "./pages/Collection.js";
+import { AboutHeader } from "./pages/About.js";
+
 import { initialState, reducer, PAGES } from "./state/navigation.js";
 import { profile } from "./data/profile.js";
 import { projects } from "./data/projects.js";
@@ -26,8 +27,8 @@ import { socials } from "./data/links.js";
 import { loadBlog } from "./utils/blogLoader.js";
 import { projectLines, aboutLines } from "./utils/lines.js";
 import { openUrl } from "./utils/openUrl.js";
-import { ink } from "./theme/index.js";
-import { isTooSmall, useTerminalSizeSafe } from "./hooks/useTerminalSize.js";
+import { ink, motionReduced, timing } from "./theme/index.js";
+import { isTooSmall, layoutMode, useTerminalSizeSafe } from "./hooks/useTerminalSize.js";
 import {
   useMouse,
   enableMouseTracking,
@@ -41,17 +42,12 @@ const PAGE_LABELS: Record<string, string> = {
   home: "home",
   projects: "projects",
   blogs: "blogs",
-  collection: "collection",
   about: "about",
 };
 
-/** Shell geometry — must match Shell.tsx. */
-const PAD = 3;
-const CONTENT_LEFT = PAD + 1; // 1-based column where the content area starts.
-const CONTENT_TOP = 5; // 1-based row where the content area starts.
 
 export function App({
-  startPhase = "greet",
+  startPhase = "main",
   startPage,
 }: {
   startPhase?: "greet" | "main";
@@ -59,14 +55,23 @@ export function App({
 }) {
   const [phase, setPhase] = useState<"greet" | "main">(startPhase);
   const [state, dispatch] = useReducer(reducer, startPage ? { ...initialState, page: startPage } : initialState);
-  const [expanded, setExpanded] = useState<boolean[]>(initialExpanded);
+
+  const [lens, setLens] = useState<Lens | null>(startPage ? "exploring" : null);
+  const [switchingLens, setSwitchingLens] = useState(false);
+  const [transitionLens, setTransitionLens] = useState<Lens | null>(null);
+  const [homeIndex, setHomeIndex] = useState(0);
+  const [tourStep, setTourStep] = useState(0);
+  const lensTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [fraction, setFraction] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollRef = useRef<ScrollHandle | null>(null);
   const { exit } = useApp();
   const size = useTerminalSizeSafe();
 
-  const viewportHeight = Math.max(size.rows - 7, 3);
-  const contentWidth = Math.max(size.columns - 8, 40);
+  const layout = layoutMode(size);
+  const viewportHeight = Math.max(size.rows - 5, 3);
+  const contentWidth = Math.max(size.columns - (size.columns < 64 ? 2 : 4), 20);
 
   // Enable mouse tracking for the whole session; disable on unmount.
   useEffect(() => {
@@ -74,7 +79,7 @@ export function App({
     return () => disableMouseTracking();
   }, []);
 
-  const collectionRows = useMemo(() => flattenCollection(expanded), [expanded]);
+
   const activeProject = projects[state.projectsIndex];
   const activeBlog = blogIndex[state.blogsIndex];
 
@@ -90,6 +95,19 @@ export function App({
     exit();
   }, [exit]);
 
+  const openExternal = useCallback((url: string, label: string) => {
+    openUrl(url);
+    setNotice(`Opening ${label}`);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 1_500);
+  }, []);
+
+  useEffect(() => () => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    if (lensTimer.current) clearTimeout(lensTimer.current);
+  }, []);
+
+
   const commands: Command[] = useMemo(() => {
     const pageCommands: Command[] = PAGES.map((page) => ({
       id: `goto-${page}`,
@@ -102,7 +120,7 @@ export function App({
       id: `open-${social.label.toLowerCase()}`,
       label: `Open ${social.label}`,
       hint: "link",
-      run: () => openUrl(social.url),
+      run: () => openExternal(social.url, social.label),
     }));
 
     return [
@@ -112,7 +130,7 @@ export function App({
         id: "open-email",
         label: "Send Email",
         hint: "link",
-        run: () => openUrl(profile.email),
+        run: () => openExternal(profile.email, "email"),
       },
       {
         id: "help",
@@ -122,10 +140,15 @@ export function App({
       },
       { id: "quit", label: "Quit", hint: "exit", run: quit },
     ];
-  }, [quit]);
+  }, [openExternal, quit]);
+
+  const homeItemCount = !lens || switchingLens
+    ? LENSES.length
+    : lens === "hiring"
+      ? tourStep >= 4 ? socials.length : 1
+      : lens === "builder" ? 3 : 4;
 
   const isScrollContext =
-    state.page === "home" ||
     state.page === "about" ||
     (state.page === "projects" && state.projectsMode === "detail") ||
     (state.page === "blogs" && state.blogsMode === "detail");
@@ -151,7 +174,8 @@ export function App({
 
     if (state.overlay === "palette") return; // Palette owns the keyboard.
     if (state.overlay === "help") {
-      dispatch({ type: "set-overlay", overlay: "none" });
+      if (input === "q") quit();
+      else dispatch({ type: "set-overlay", overlay: "none" });
       return;
     }
 
@@ -166,14 +190,36 @@ export function App({
       dispatch({ type: "set-overlay", overlay: "help" });
       return;
     }
-    if (key.escape) return void dispatch({ type: "back" });
+    if (input === "L") {
+      setSwitchingLens(true);
+      setHomeIndex(Math.max(LENSES.indexOf(lens ?? "exploring"), 0));
+      setTourStep(0);
+      dispatch({ type: "goto", page: "home" });
+      return;
+    }
+    if (key.escape) {
+      if (state.page === "home" && (lens || switchingLens)) {
+        if (switchingLens) setSwitchingLens(false);
+        else setLens(null);
+        setTourStep(0);
+        setHomeIndex(0);
+        return;
+      }
+      return void dispatch({ type: "back" });
+    }
 
-    if (input === "h" || key.leftArrow) return void dispatch({ type: "page-left" });
-    if (input === "l" || key.rightArrow) return void dispatch({ type: "page-right" });
+    const locksHiringTour = state.page === "home" && lens === "hiring" && !switchingLens;
+    if ((input === "h" || key.leftArrow) && !locksHiringTour && !(state.page === "home" && (!lens || switchingLens))) return void dispatch({ type: "page-left" });
+    if ((input === "l" || key.rightArrow) && !locksHiringTour && !(state.page === "home" && (!lens || switchingLens))) return void dispatch({ type: "page-right" });
+
+    if (state.page === "home" && tourStep > 0 && tourStep < 4 && key.return) {
+      advanceTour();
+      return;
+    }
 
     if (key.return) {
-      if (state.page === "collection") {
-        toggleCollectionRow(state.collectionRow);
+      if (state.page === "home") {
+        activateHome();
       } else if (
         (state.page === "projects" && state.projectsMode === "list") ||
         (state.page === "blogs" && state.blogsMode === "list")
@@ -184,7 +230,23 @@ export function App({
       return;
     }
 
-    // Scroll contexts (home / about / detail views).
+    if (state.page === "home" && (input === "j" || key.downArrow || input === "k" || key.upArrow)) {
+      const delta = input === "j" || key.downArrow ? 1 : -1;
+      setHomeIndex((current) => Math.min(Math.max(current + delta, 0), homeItemCount - 1));
+      return;
+    }
+
+    if (state.page === "home" && lens === "builder" && (input === "p" || input === "P")) {
+      dispatch({ type: "goto", page: "projects" });
+      return;
+    }
+
+    if (state.page === "projects" && state.projectsMode === "detail" && activeProject) {
+      if (input === "o" && activeProject.github) return void openExternal(activeProject.github, `${activeProject.name} on GitHub`);
+      if (input === "d" && activeProject.demo) return void openExternal(activeProject.demo, `${activeProject.name} demo`);
+    }
+
+    // Scroll contexts (about and detail views).
     const scroll = scrollRef.current;
     if (isScrollContext && scroll) {
       if (key.upArrow || input === "k") return void scroll.lineUp();
@@ -196,12 +258,11 @@ export function App({
     }
 
     // List selection movement.
-    const max =
-      state.page === "projects"
-        ? projects.length - 1
-        : state.page === "blogs"
-          ? blogIndex.length - 1
-          : collectionRows.length - 1;
+    const max = state.page === "projects"
+      ? projects.length - 1
+      : state.page === "blogs"
+        ? blogIndex.length - 1
+        : -1;
 
     if ((input === "j" || key.downArrow) && max >= 0) {
       dispatch({ type: "move-down", max });
@@ -221,30 +282,75 @@ export function App({
     }
 
     // Open links.
-    if (input === "o") {
-      const row = collectionRows[state.collectionRow];
-      if (state.page === "collection" && row?.type === "item" && row.url) {
-        openUrl(row.url);
-      }
-    }
-    if (state.page === "projects" && state.projectsMode === "detail" && activeProject) {
-      if (input === "g" && activeProject.github) openUrl(activeProject.github);
-      if (input === "d" && activeProject.demo) openUrl(activeProject.demo);
-    }
+
   });
 
-  function toggleCollectionRow(rowIndex: number): void {
-    const row = collectionRows[rowIndex];
-    if (!row || row.type !== "category") return;
-    setExpanded((prev) =>
-      prev.map((open, i) => (i === row.categoryIndex ? !open : open)),
-    );
+  function chooseLens(index: number): void {
+    const nextLens = LENSES[index];
+    if (!nextLens || transitionLens) return;
+    setTransitionLens(nextLens);
+    if (lensTimer.current) clearTimeout(lensTimer.current);
+    const apply = () => {
+      setLens(nextLens);
+      setSwitchingLens(false);
+      setTransitionLens(null);
+      setHomeIndex(0);
+      setTourStep(0);
+    };
+    if (motionReduced) apply();
+    else lensTimer.current = setTimeout(apply, timing.lensShutter);
+  }
+
+  function activateHome(): void {
+    if (!lens || switchingLens) {
+      chooseLens(homeIndex);
+      return;
+    }
+    if (lens === "hiring") {
+      if (tourStep < 4) {
+        advanceTour();
+      } else {
+        const social = socials[homeIndex];
+        if (social) openExternal(social.url, social.label);
+      }
+      return;
+    }
+    if (lens === "builder") {
+      openFeaturedProject(homeIndex);
+      return;
+    }
+    if (lens === "thinker") {
+      dispatch({ type: "goto", page: "blogs" });
+      dispatch({ type: "set-index", page: "blogs", index: Math.min(homeIndex, blogIndex.length - 1) });
+      dispatch({ type: "select" });
+      setFraction(0);
+      return;
+    }
+    const exploreActions: Array<() => void> = [
+      () => dispatch({ type: "goto", page: "projects" }),
+      () => dispatch({ type: "goto", page: "blogs" }),
+      () => dispatch({ type: "goto", page: "about" }),
+      () => openExternal(profile.email, "email"),
+    ];
+    exploreActions[homeIndex]?.();
+  }
+
+  function advanceTour(): void {
+    setTourStep((step) => Math.min(step + 1, 4));
+    setHomeIndex(0);
+  }
+
+  function openFeaturedProject(index: number): void {
+    const projectIndex = [2, 3, 0][index] ?? 0;
+    dispatch({ type: "goto", page: "projects" });
+    dispatch({ type: "set-index", page: "projects", index: projectIndex });
+    dispatch({ type: "select" });
+    setFraction(0);
   }
 
   const counts = {
     projects: projects.length,
     blogs: blogIndex.length,
-    collection: collectionRows.length,
   };
 
   const tabs: TabItem[] = PAGES.map((p) => ({
@@ -260,7 +366,7 @@ export function App({
         return state.projectsMode === "detail"
           ? [
               { label: "j/k scroll", action: "↑↓" },
-              { label: "g github", action: "open" },
+              { label: "o github", action: "open" },
               { label: "d demo", action: "open" },
               { label: "esc back", action: "back" },
             ]
@@ -279,16 +385,34 @@ export function App({
               { label: "j/k select", action: "↑↓" },
               { label: "enter read", action: "↵" },
             ];
-      case "collection":
-        return [
-          { label: "enter expand", action: "↵" },
-          { label: "o open link", action: "↗" },
-          { label: "j/k navigate", action: "↑↓" },
-        ];
+
       case "about":
         return [
+          { label: "j/k scroll", action: "↑↓" },
           { label: "ctrl+k commands", action: "⌘K" },
           { label: "? shortcuts", action: "?" },
+        ];
+      case "home":
+        if (!lens || switchingLens) {
+          return [
+            { label: "↑↓ choose a lens", action: "j/k" },
+            { label: "enter continue", action: "↵" },
+            { label: "? help", action: "?" },
+          ];
+        }
+        if (lens === "builder") return [
+          { label: "↑↓ select work", action: "j/k" },
+          { label: "enter open", action: "↵" },
+          { label: "p all projects", action: "P" },
+        ];
+        if (lens === "hiring") return [
+          { label: tourStep >= 4 ? "↑↓ choose a link" : `enter next  ${tourStep + 1}/5`, action: "↵" },
+          { label: "L switch lens", action: "L" },
+        ];
+        return [
+          { label: "↑↓ select", action: "j/k" },
+          { label: "enter continue", action: "↵" },
+          { label: "L switch lens", action: "L" },
         ];
       default:
         return [
@@ -298,25 +422,25 @@ export function App({
           { label: "q quit", action: "q" },
         ];
     }
-  }, [state]);
+  }, [lens, state, switchingLens, tourStep]);
 
   // ---- Mouse handling ---------------------------------------------------
   const handleMouse = (event: MouseEvent): void => {
-    // Wheel: scroll contexts scroll; lists move selection.
+    // Wheel: scroll contexts nudge a line so movement stays smooth and
+    // readable; list views move selection.
     if (event.kind === "wheel") {
       const scroll = scrollRef.current;
       if (isScrollContext && scroll) {
-        if (event.direction === "up") scroll.pageUp();
-        else scroll.pageDown();
+        if (event.direction === "up") scroll.lineUp();
+        else scroll.lineDown();
       } else if (event.direction === "up") {
         dispatch({ type: "move-up" });
       } else {
-        const max =
-          state.page === "projects"
-            ? projects.length - 1
-            : state.page === "blogs"
-              ? blogIndex.length - 1
-              : collectionRows.length - 1;
+        const max = state.page === "projects"
+          ? projects.length - 1
+          : state.page === "blogs"
+            ? blogIndex.length - 1
+            : -1;
         if (max >= 0) dispatch({ type: "move-down", max });
       }
       return;
@@ -327,55 +451,17 @@ export function App({
     if (event.kind === "press" && event.button !== "left") return;
     if (event.kind === "release" && event.button !== "left") return;
 
-    // Registered clickables (tabs, accordion headers, connect rows, greet
-    // button) are hit-tested by measured rect — no hardcoded geometry.
-    const hit = clickableRegistry.hit(event.x, event.y);
-    if (hit) {
-      if (event.kind === "release") hit.onClick();
-      return;
-    }
-
-    // Move events update hover state for all registered clickables.
+    // Hover is dispatched to every registered region before click handling so
+    // the visual focus follows the pointer without any hard-coded geometry.
     if (event.kind === "move") {
       clickableRegistry.hover(event.x, event.y);
-    }
-
-    // TopBar utilities: "? help" and "⌘K" on row 1 (right-aligned cluster).
-    if (event.kind === "release" && event.y === 1) {
-      const clusterEnd = size.columns - PAD; // last column of the cluster
-      const totalW = 6 + 5 + 2; // "? help" + "  ·  " + "⌘K"
-      const clusterStart = clusterEnd - totalW + 1;
-      if (event.x >= clusterStart && event.x < clusterStart + 6) {
-        dispatch({ type: "set-overlay", overlay: "help" });
-        return;
-      }
-      if (event.x >= clusterStart + 11 && event.x <= clusterEnd) {
-        dispatch({ type: "set-overlay", overlay: "palette" });
-        return;
-      }
-    }
-
-    // Project detail links (rendered as scroll lines, not registered).
-    if (state.page === "projects" && state.projectsMode === "detail") {
-      const lines = projectLines(activeProject as never, contentWidth);
-      const links = lines[lines.length - 1];
-      if (links) {
-        const yLine = Math.min(
-          CONTENT_TOP + 1 + (lines.length - 1),
-          CONTENT_TOP + viewportHeight,
-        );
-        if (event.kind === "release" && event.y === yLine && event.x > CONTENT_LEFT) {
-          const ghIndex = links.text.indexOf("github");
-          const demoIndex = links.text.indexOf("demo");
-          if (ghIndex >= 0 && event.x <= CONTENT_LEFT + ghIndex + 8) {
-            if (activeProject?.github) openUrl(activeProject.github);
-          } else if (demoIndex >= 0) {
-            if (activeProject?.demo) openUrl(activeProject.demo);
-          }
-        }
-      }
       return;
     }
+
+    const hit = clickableRegistry.hit(event.x, event.y);
+    if (hit && event.kind === "release") hit.onClick();
+
+
   };
 
   // Stable listener for useMouse (avoids re-subscribing every render).
@@ -398,7 +484,7 @@ export function App({
           Terminal too small.
         </Text>
         <Text color={ink.muted}>
-          Please resize your terminal (need ≥ 62×18).
+          Please resize your terminal (need ≥ 40×12).
         </Text>
       </Box>
     );
@@ -423,18 +509,14 @@ export function App({
     mode = state.page === "projects"
       ? state.projectsMode === "detail" ? "VIEW" : "LIST"
       : state.blogsMode === "detail" ? "READ" : "LIST";
-  } else if (state.page === "collection") {
-    mode = "LIST";
   }
 
   // Position string.
-  let position = `${Math.round(fraction * 100)}%`;
+  let position = state.page === "home" ? "ready" : `${Math.round(fraction * 100)}%`;
   if (state.page === "projects" && state.projectsMode === "list") {
     position = `${state.projectsIndex + 1}/${counts.projects}`;
   } else if (state.page === "blogs" && state.blogsMode === "list") {
     position = `${state.blogsIndex + 1}/${counts.blogs}`;
-  } else if (state.page === "collection") {
-    position = `${state.collectionRow + 1}/${counts.collection}`;
   }
 
   // Content area: overlays take precedence.
@@ -445,6 +527,7 @@ export function App({
         <CommandPalette
           commands={commands}
           onClose={() => dispatch({ type: "set-overlay", overlay: "none" })}
+          width={Math.min(Math.max(contentWidth - 2, 30), 64)}
           maxHeight={viewportHeight}
         />
       </Box>
@@ -453,6 +536,7 @@ export function App({
     content = (
       <Box alignItems="center" justifyContent="center" flexGrow={1}>
         <HelpOverlay
+          width={Math.min(Math.max(contentWidth - 2, 30), 64)}
           groups={[
             {
               title: "Navigation",
@@ -469,6 +553,7 @@ export function App({
                 ["Enter", "Select / open"],
                 ["Esc", "Back"],
                 ["o", "Open link"],
+                ["L", "Switch perspective"],
                 ["Ctrl+K", "Command palette"],
                 ["?", "Toggle this help"],
                 ["q", "Quit"],
@@ -482,9 +567,25 @@ export function App({
     content = (
       <Home
         width={contentWidth}
-        onLinkClick={(i) => {
-          const url = socials[i]?.url;
-          if (url) openUrl(url);
+        compact={layout === "short"}
+        lens={lens}
+        switchingLens={switchingLens}
+        transitionLens={transitionLens}
+        selectedIndex={homeIndex}
+        tourStep={tourStep}
+        onChooseLens={chooseLens}
+        onOpenProject={(index) => openFeaturedProject([2, 3, 0].indexOf(index))}
+        onOpenWriting={(index) => {
+          dispatch({ type: "goto", page: "blogs" });
+          dispatch({ type: "set-index", page: "blogs", index: Math.min(index, blogIndex.length - 1) });
+          dispatch({ type: "select" });
+          setFraction(0);
+        }}
+        onExplore={(page) => dispatch({ type: "goto", page })}
+        onOpenContact={() => openExternal(profile.email, "email")}
+        onOpenSocial={(index) => {
+          const social = socials[index];
+          if (social) openExternal(social.url, social.label);
         }}
       />
     );
@@ -537,28 +638,21 @@ export function App({
           <BlogFooter />
         </Box>
       ) : null;
-  } else if (state.page === "collection") {
-    content = (
-      <Collection
-        rows={collectionRows}
-        selectedRow={state.collectionRow}
-        width={contentWidth}
-        onToggleRow={toggleCollectionRow}
-        onOpenLink={(url) => openUrl(url)}
-      />
-    );
   } else if (state.page === "about") {
     content = (
-      <ScrollableLines
-        ref={scrollRef}
-        lines={[
-          { text: "", kind: "body" },
-          ...aboutLines(contentWidth),
-        ]}
-        height={viewportHeight}
-        onProgress={setFraction}
-        showPercent
-      />
+      <Box flexDirection="column" flexGrow={1}>
+        <AboutHeader width={contentWidth} />
+        <ScrollableLines
+          ref={scrollRef}
+          lines={[
+            { text: "", kind: "body" },
+            ...aboutLines(contentWidth),
+          ]}
+          height={Math.max(viewportHeight - 5, 3)}
+          onProgress={setFraction}
+          showPercent
+        />
+      </Box>
     );
   }
 
@@ -567,21 +661,46 @@ export function App({
       <Shell
         width={size.columns}
         height={size.rows}
-        topbar={<TopBar wordmark={profile.handle} utilities={["? help", "⌘K"]} />}
-        tabbar={
-          <TabBar
-            tabs={tabs}
-            activeId={state.page}
-            width={contentWidth}
-            onSelectTab={(id) => dispatch({ type: "goto", page: id as Page })}
+        topbar={
+          <TopBar
+            wordmark={layout === "narrow" || layout === "short" ? profile.handle : profile.name.toUpperCase()}
+            context={lens && !switchingLens ? `VIEWING AS: ${lensLabel(lens)}` : "PORTFOLIO / 2026"}
+            utilities={["L lens", "? help", "⌘K"]}
+            onUtilityClick={(utility) => {
+              if (utility.startsWith("L")) {
+                setSwitchingLens(true);
+                setHomeIndex(Math.max(LENSES.indexOf(lens ?? "exploring"), 0));
+                setTourStep(0);
+                dispatch({ type: "goto", page: "home" });
+              } else dispatch({ type: "set-overlay", overlay: utility.startsWith("?") ? "help" : "palette" });
+            }}
           />
+        }
+        tabbar={
+          !lens || switchingLens ? (
+            <Box width={contentWidth} justifyContent="center">
+              <Text color={ink.faint}>CHOOSE YOUR LENS</Text>
+            </Box>
+          ) : lens === "hiring" && state.page === "home" ? (
+            <Box width={contentWidth} justifyContent="center">
+              <Text color={ink.faint}>HIRING TOUR  {String(tourStep + 1).padStart(2, "0")} / 05</Text>
+            </Box>
+          ) : (
+            <TabBar
+              tabs={tabs}
+              activeId={state.page}
+              width={contentWidth}
+              compact={layout === "narrow" || layout === "short"}
+              onSelectTab={(id) => dispatch({ type: "goto", page: id as Page })}
+            />
+          )
         }
         statusbar={
           <StatusBar
             mode={mode}
             position={position}
-            items={hints}
-            width={size.columns - 4}
+            items={notice ? [{ label: notice, action: "" }, ...hints] : hints}
+            width={contentWidth}
           />
         }
       >

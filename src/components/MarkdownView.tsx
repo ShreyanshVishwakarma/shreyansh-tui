@@ -13,12 +13,18 @@ export type LineKind =
   | "code"
   | "quote"
   | "bullet"
+  | "detail"
   | "rule"
   | "meta";
 
 export interface StyledLine {
   text: string;
   kind: LineKind;
+  /** Optional two-tone rendering: label + value, like the rest of the UI. */
+  label?: string;
+  value?: string;
+  /** Optional trailing hint (e.g. a key hint) rendered faint. */
+  tail?: string;
 }
 
 export function blank(): StyledLine {
@@ -36,7 +42,21 @@ export function LinesView({ lines }: LinesViewProps) {
         if (line.kind === "rule") {
           return (
             <Text key={i} color={chalk.border}>
-              {"─".repeat(Math.max(line.text.length, 40))}
+              {line.text || "─".repeat(1)}
+            </Text>
+          );
+        }
+        const label = line.label ?? "";
+        const value = line.value;
+        if (value !== undefined || line.tail !== undefined) {
+          return (
+            <Text key={i}>
+              {prefixFor(line)}
+              {label !== "" ? <Text color={chalk.muted}>{label}</Text> : null}
+              <Text color={colorFor(line)} bold={isBold(line)}>
+                {value ?? line.text}
+              </Text>
+              {line.tail !== undefined ? <Text color={chalk.faint}>{`  ${line.tail}`}</Text> : null}
             </Text>
           );
         }
@@ -56,14 +76,16 @@ function isBold(line: StyledLine): boolean {
     line.kind === "h1" ||
     line.kind === "h2" ||
     line.kind === "h3" ||
-    line.kind === "bold"
+    line.kind === "bold" ||
+    line.kind === "detail"
   );
 }
 
-function colorFor(line: StyledLine): string {
+function colorFor(line: StyledLine): string | undefined {
   switch (line.kind) {
     case "h1":
     case "h2":
+    case "detail":
       return chalk.text;
     case "h3":
     case "code":
@@ -159,7 +181,7 @@ export function buildMarkdownLines(
         break;
       case "rule":
         gap();
-        out.push({ text: "", kind: "rule" });
+        out.push({ text: "─".repeat(contentWidth), kind: "rule" });
         break;
       default:
         break;

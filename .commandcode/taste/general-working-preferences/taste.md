@@ -1,0 +1,7 @@
+# General working preferences
+- When borrowing design inspiration from an existing package (e.g. a nice TUI portfolio), expects the reference package to be fetched/studied, the inspired changes implemented, and then the package fully deleted — no dependency or temp artifact left behind in the project. Confidence: 0.95
+- Points at reference implementations they admire and expects their layout ideas (intro/greet landing, accordion sections, quote box, alt-screen handling) to be adapted into the project while preserving previously-established constraints (monochrome, static UI, mouse+keyboard support). Confidence: 0.8
+- Gives blunt, high-signal corrective feedback ("current theme is extremely bad", "I don't want any moving elements") and expects immediate action rather than lengthy discussion or justification. Confidence: 0.7
+- Reports app bugs concretely (screenshots/paste of rendered output + exact repro steps, e.g. "links not clickable", "greet stuck after q") and expects the agent to root-cause and fix the underlying issue, then verify end-to-end before responding. Confidence: 0.8
+- Uses git commits with Co-authored-by lines as the workflow for implementing and checkpointing changes; expects temp/dev-only artifacts to be removed before committing. Confidence: 0.7
+- Expects UI layout to stay pixel-clean: text that is clipped mid-word, overlapped, or scrambled by the rendering engine (e.g. Ink's auto-wrap fighting pre-wrapped lines) is considered broken and must be reworked until every line renders cleanly. Confidence: 0.7

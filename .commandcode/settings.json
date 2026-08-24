@@ -13,7 +13,13 @@
       "Shell(node scripts/smoke.tsx > \"%COMMANDCODE_SCRATCHPAD%\\smoke-output.txt\" 2>&1; type \"%COMMANDCODE_SCRATCHPAD%\\smoke-output.txt\")",
       "Shell(npx tsx scripts/smoke.tsx)",
       "Shell(npx tsx scripts/capture.tsx)",
-      "Shell(node -e \"console.log(typeof require)\" 2>&1; node --version)"
+      "Shell(node -e \"console.log(typeof require)\" 2>&1; node --version)",
+      "Shell(node scripts/probe.mjs 2>&1)",
+      "Shell(copy:*)",
+      "Shell(bun:*)",
+      "Shell(findstr:*)",
+      "Shell(node scripts/probe.mjs 100 40 main 2 >& 1)",
+      "Shell(node scripts/probe.mjs 100 40 2>&1)"
     ],
     "deny": [],
     "defaultMode": "default"

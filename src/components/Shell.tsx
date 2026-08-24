@@ -27,9 +27,10 @@ interface ShellProps {
  *   statusbar— status line + hints
  */
 export function Shell({ topbar, tabbar, statusbar, children, width, height }: ShellProps) {
-  const pad = space.sm; // 1-col side padding
-  const contentWidth = Math.max(width - pad * 2 - 2, 20);
-  const contentHeight = Math.max(height - CHROME_ROWS - 1, 3);
+  // A compact shell keeps meaningful content available on laptop splits.
+  const pad = width < 64 ? space.xxs : space.xs;
+  const contentWidth = Math.max(width - pad * 2, 20);
+  const contentHeight = Math.max(height - CHROME_ROWS, 3);
 
   return (
     <Box flexDirection="column" width={width} height={height}>

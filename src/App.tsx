@@ -13,7 +13,7 @@ import { ScrollableLines } from "./components/ScrollableLines.js";
 import type { ScrollHandle } from "./components/ScrollableLines.js";
 import { buildMarkdownLines, blank } from "./components/MarkdownView.js";
 import { Greet } from "./components/Greet.js";
-import { Home, LENSES, lensLabel, type Lens } from "./pages/Home.js";
+import { Home, LENSES, lensLabel, contactLinks, type Lens } from "./pages/Home.js";
 import { ProjectList } from "./pages/ProjectList.js";
 import { BlogList } from "./pages/BlogList.js";
 import { BlogHeader, BlogFooter } from "./pages/BlogChrome.js";
@@ -310,7 +310,7 @@ export function App({
       if (tourStep < 4) {
         advanceTour();
       } else {
-        const social = socials[homeIndex];
+        const social = contactLinks[homeIndex];
         if (social) openExternal(social.url, social.label);
       }
       return;
@@ -609,6 +609,7 @@ export function App({
           height={viewportHeight}
           onProgress={setFraction}
           showPercent
+          reveal
         />
       ) : null;
   } else if (state.page === "blogs") {
@@ -634,6 +635,7 @@ export function App({
             lines={[blank(), ...blogLines]}
             height={Math.max(viewportHeight - 3, 3)}
             onProgress={setFraction}
+            reveal
           />
           <BlogFooter />
         </Box>
@@ -651,6 +653,7 @@ export function App({
           height={Math.max(viewportHeight - 5, 3)}
           onProgress={setFraction}
           showPercent
+          reveal
         />
       </Box>
     );

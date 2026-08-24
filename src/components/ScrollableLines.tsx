@@ -3,6 +3,8 @@ import { forwardRef, useImperativeHandle, useEffect, useRef, useState } from "re
 import type { StyledLine } from "./MarkdownView.js";
 import { LinesView } from "./MarkdownView.js";
 import { ScrollIndicator } from "./ScrollIndicator.js";
+import { useReveal } from "../hooks/useReveal.js";
+import { motionReduced } from "../theme/index.js";
 
 export interface ScrollHandle {
   lineUp(): void;
@@ -21,15 +23,24 @@ interface ScrollableLinesProps {
   noRail?: boolean;
   /** Show a percentage label under the rail. */
   showPercent?: boolean;
+  /**
+   * Reveal the initial visible lines progressively on mount (one-time).
+   * Lines beyond the reveal window render as blanks so the frame stays
+   * pixel-clean with no layout jump.
+   */
+  reveal?: boolean;
 }
 
 /** Renders a vertical slice of styled lines with imperative scrolling. */
 export const ScrollableLines = forwardRef<ScrollHandle, ScrollableLinesProps>(
-  function ScrollableLines({ lines, height, onProgress, noRail = false, showPercent = false }, ref) {
+  function ScrollableLines({ lines, height, onProgress, noRail = false, showPercent = false, reveal = false }, ref) {
     const [offset, setOffset] = useState(0);
     const offsetRef = useRef(0);
 
     const maxScroll = Math.max(lines.length - height, 0);
+
+    // One-time progressive reveal of the first visible window on mount.
+    const revealed = useReveal({ count: Math.min(height, lines.length), stepMs: 30 });
 
     const clampAndReport = (next: number): void => {
       const clamped = Math.min(Math.max(next, 0), maxScroll);
@@ -57,13 +68,18 @@ export const ScrollableLines = forwardRef<ScrollHandle, ScrollableLinesProps>(
     if (lines.length === 0) return null;
 
     const visible = lines.slice(offset, offset + height);
+    // While revealing, pad the not-yet-shown lines so the frame height is
+    // stable and text never scrambles; after reveal the slice is untouched.
+    const shown = reveal && !motionReduced
+      ? visible.map((line, index) => (index < revealed ? line : { text: "", kind: "body" as const }))
+      : visible;
     const showRail = !noRail && maxScroll > 0;
     const fraction = maxScroll === 0 ? 1 : offset / maxScroll;
 
     return (
       <Box>
         <Box flexGrow={1}>
-          <LinesView lines={visible} />
+          <LinesView lines={shown} />
         </Box>
         {showRail ? (
           <ScrollIndicator

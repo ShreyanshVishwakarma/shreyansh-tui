@@ -3,6 +3,7 @@ import type { BlogMeta } from "../types/index.js";
 import { ink, space, symbols } from "../theme/index.js";
 import { Divider } from "../components/Divider.js";
 import { SectionLabel } from "../components/SectionLabel.js";
+import { Stagger } from "../components/Stagger.js";
 import { wrapText } from "../utils/wrap.js";
 
 interface BlogListProps {
@@ -34,14 +35,16 @@ export function BlogList({ posts, selectedIndex, width, height }: BlogListProps)
       ) : (
         <Box flexDirection={wide ? "row" : "column"} marginTop={space.sm} gap={wide ? space.md : 1}>
           <Box flexDirection="column" width={indexWidth}>
-            {visible.map((post, offset) => (
-              <PostRow
-                key={post.slug}
-                post={post}
-                selected={start + offset === selectedIndex}
-                width={indexWidth}
-              />
-            ))}
+            <Stagger>
+              {visible.map((post, offset) => (
+                <PostRow
+                  key={post.slug}
+                  post={post}
+                  selected={start + offset === selectedIndex}
+                  width={indexWidth}
+                />
+              ))}
+            </Stagger>
           </Box>
           {selected ? <PostPreview post={selected} width={previewWidth} compact={!wide} /> : null}
         </Box>

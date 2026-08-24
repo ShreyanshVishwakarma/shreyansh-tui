@@ -5,6 +5,7 @@ import { projects } from "../data/projects.js";
 import { socials } from "../data/links.js";
 import { ink, space, symbols } from "../theme/index.js";
 import { Divider } from "../components/Divider.js";
+import { Stagger } from "../components/Stagger.js";
 import { useClickableRect } from "../hooks/useClickableRect.js";
 import { wrapText } from "../utils/wrap.js";
 import type { Page } from "../types/index.js";
@@ -103,9 +104,11 @@ function LensPicker({ compact, selectedIndex, switching, onChoose }: {
       <Box marginTop={compact ? 1 : 2}><Text color={ink.text} bold>{switching ? "Who are you viewing as?" : "Hi, I’m Shreyansh."}</Text></Box>
       <Box marginTop={1}><Text color={ink.secondary}>{switching ? "Choose a lens for this session." : "What brings you here?"}</Text></Box>
       <Box flexDirection="column" marginTop={compact ? 1 : space.lg}>
-        {LENSES.map((lens, index) => (
-          <LensOption key={lens} lens={lens} selected={selectedIndex === index} compact={compact} onClick={() => onChoose(index)} />
-        ))}
+        <Stagger>
+          {LENSES.map((lens, index) => (
+            <LensOption key={lens} lens={lens} selected={selectedIndex === index} compact={compact} onClick={() => onChoose(index)} />
+          ))}
+        </Stagger>
       </Box>
     </Box>
   );
@@ -138,6 +141,12 @@ function Shutter({ lens, width }: { lens: Lens; width: number }) {
 function LensTitle({ children }: { children: string }) {
   return <Text color={ink.accent} bold>{children}</Text>;
 }
+
+/** Contact rows shown on the final hiring tour step, in display order. */
+export const contactLinks = [
+  ...socials.filter((social) => social.label === "Website"),
+  ...socials.filter((social) => social.label !== "Website"),
+];
 
 function HiringLens({ width, tourStep, selectedIndex, onOpenSocial }: { width: number; tourStep: number; selectedIndex: number; onOpenSocial(index: number): void }) {
   const chapter = tourStep + 1;
@@ -212,14 +221,13 @@ function HiringLens({ width, tourStep, selectedIndex, onOpenSocial }: { width: n
   return (
     <HiringChapter number={chapter} title="LET’S BUILD SOMETHING USEFUL" subtitle="If you want to know anything else, I’d be glad to talk.">
       <Box flexDirection="column" marginTop={space.sm}>
-        <ActionRow label="Portfolio website" detail="shreyansh.is-a.dev" selected={selectedIndex === 0} onClick={() => onOpenSocial(3)} />
-        {socials.filter((social) => social.label !== "Website").map((social, index) => (
+        {contactLinks.map((social, index) => (
           <ActionRow
             key={social.label}
             label={social.label}
             detail={social.url.replace(/^(https?:\/\/|mailto:)/, "")}
-            selected={selectedIndex === index + 1}
-            onClick={() => onOpenSocial(index === 0 ? 0 : index === 1 ? 1 : index === 2 ? 2 : 4)}
+            selected={selectedIndex === index}
+            onClick={() => onOpenSocial(socials.indexOf(social))}
           />
         ))}
       </Box>
@@ -260,7 +268,9 @@ function BuilderLens({ selectedIndex, onOpenProject }: { selectedIndex: number; 
       <LensTitle>SELECTED WORK</LensTitle>
       <Text color={ink.secondary}>{lensCopy.builder.description}</Text>
       <Box flexDirection="column" marginTop={space.md}>
-        {featured.map((project, index) => <ActionRow key={project.name} label={project.name} detail={project.description} selected={selectedIndex === index} onClick={() => onOpenProject([2, 3, 0][index] ?? 0)} />)}
+        <Stagger>
+          {featured.map((project, index) => <ActionRow key={project.name} label={project.name} detail={project.description} selected={selectedIndex === index} onClick={() => onOpenProject([2, 3, 0][index] ?? 0)} />)}
+        </Stagger>
       </Box>
       <Box marginTop={space.md}><Text color={ink.faint}>Enter open project   P all projects</Text></Box>
     </Box>
@@ -282,7 +292,9 @@ function ThinkerLens({ width, selectedIndex, onOpenWriting }: { width: number; s
       </Box>
       <Box marginTop={space.sm}><Divider width={Math.min(width - 2, 72)} /></Box>
       <Box flexDirection="column" marginTop={space.sm}>
-        {themes.map(([label, detail], index) => <ActionRow key={label} label={label} detail={detail} selected={selectedIndex === index} onClick={() => onOpenWriting(index)} />)}
+        <Stagger>
+          {themes.map(([label, detail], index) => <ActionRow key={label} label={label} detail={detail} selected={selectedIndex === index} onClick={() => onOpenWriting(index)} />)}
+        </Stagger>
       </Box>
     </Box>
   );
@@ -300,7 +312,9 @@ function ExploreLens({ selectedIndex, onExplore, onOpenContact }: { selectedInde
       <LensTitle>EXPLORE</LensTitle>
       <Text color={ink.secondary}>Everything is available—start wherever is useful.</Text>
       <Box flexDirection="column" marginTop={space.md}>
-        {items.map((item, index) => <ActionRow key={item.label} label={item.label} detail={item.detail} selected={selectedIndex === index} onClick={item.action} />)}
+        <Stagger>
+          {items.map((item, index) => <ActionRow key={item.label} label={item.label} detail={item.detail} selected={selectedIndex === index} onClick={item.action} />)}
+        </Stagger>
       </Box>
     </Box>
   );

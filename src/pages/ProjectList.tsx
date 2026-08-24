@@ -3,6 +3,7 @@ import type { Project } from "../types/index.js";
 import { ink, space, symbols } from "../theme/index.js";
 import { Divider } from "../components/Divider.js";
 import { SectionLabel } from "../components/SectionLabel.js";
+import { Stagger } from "../components/Stagger.js";
 import { wrapText } from "../utils/wrap.js";
 
 interface ProjectListProps {
@@ -31,15 +32,17 @@ export function ProjectList({ projects, selectedIndex, width, height }: ProjectL
       </Box>
       <Box flexDirection={wide ? "row" : "column"} marginTop={space.sm} gap={wide ? space.md : 1}>
         <Box flexDirection="column" width={listWidth}>
-          {visible.map((project, offset) => (
-            <ProjectRow
-              key={project.name}
-              project={project}
-              index={start + offset}
-              selected={start + offset === selectedIndex}
-              width={listWidth}
-            />
-          ))}
+          <Stagger>
+            {visible.map((project, offset) => (
+              <ProjectRow
+                key={project.name}
+                project={project}
+                index={start + offset}
+                selected={start + offset === selectedIndex}
+                width={listWidth}
+              />
+            ))}
+          </Stagger>
           {start > 0 || start + visible.length < projects.length ? (
             <Text color={ink.faint}>{symbols.arrowUp}/{symbols.arrowDown} more projects</Text>
           ) : null}
